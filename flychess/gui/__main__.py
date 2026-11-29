@@ -17,15 +17,16 @@ import chess
 
 from .game import computer_move, material_text, outcome_text, square_at
 from .network_view import draw_network, prepare_network
+from .theme import THEME, configure_ttk, section_label, styled_button
 
 
-BG = "#081321"
-PANEL = "#102235"
-TEXT = "#e5f5fa"
-MUTED = "#aac2ce"
-LIGHT = "#c4d9de"
-DARK = "#527584"
-ACCENT = "#52dce5"
+BG = THEME["BG_BASE"]
+PANEL = THEME["BG_SURFACE"]
+TEXT = THEME["TEXT_PRIMARY"]
+MUTED = THEME["TEXT_MUTED"]
+LIGHT = THEME["LIGHT_SQUARE"]
+DARK = THEME["DARK_SQUARE"]
+ACCENT = THEME["ACCENT"]
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 GRAPH_DIR = PROJECT_ROOT / "data" / "brain"
 CHECKPOINT = PROJECT_ROOT / "checkpoints" / "fly-chess.pt"
@@ -70,6 +71,7 @@ class ChessApp:
         self.root = root
         root.title("FlyChess | Play")
         root.configure(bg=BG)
+        configure_ttk(root)
         root.minsize(900, 650)
         root.geometry("1200x820")
         self.board = chess.Board()
@@ -107,8 +109,8 @@ class ChessApp:
         tk.Label(header, text="FLY", fg=ACCENT, bg=BG, font=("Segoe UI", 20, "bold")).pack(side="left")
         tk.Label(header, text="CHESS", fg=TEXT, bg=BG, font=("Segoe UI", 20, "bold")).pack(side="left")
         tk.Label(header, text="  /  PLAY CONSOLE", fg=MUTED, bg=BG, font=("Segoe UI", 9, "bold")).pack(side="left", pady=5)
-        tk.Button(header, text="NEW GAME", command=self.new_game).pack(side="right")
-        tk.Button(header, text="Set up Fly", command=self.show_setup).pack(side="right")
+        styled_button(header, "NEW GAME", self.new_game).pack(side="right")
+        styled_button(header, "Set up Fly", self.show_setup, "muted").pack(side="right")
         side = ttk.Combobox(header, textvariable=self.color, values=("White", "Black"), state="readonly", width=7)
         side.pack(side="right", padx=8)
         side.bind("<<ComboboxSelected>>", lambda event: self.new_game())
@@ -116,42 +118,41 @@ class ChessApp:
                      state="readonly", width=20).pack(side="right")
         self.banner = tk.Frame(root, bg=PANEL, padx=12, pady=4)
         tk.Label(self.banner, text="Fly needs setup.", bg=PANEL, fg=TEXT).pack(side="left")
-        tk.Button(self.banner, text="Set up Fly", command=self.show_setup).pack(side="left", padx=6)
-        tk.Button(self.banner, text="Play baseline now", command=self.play_baseline).pack(side="left")
+        styled_button(self.banner, "Set up Fly", self.show_setup, "muted").pack(side="left", padx=6)
+        styled_button(self.banner, "Play baseline now", self.play_baseline).pack(side="left")
         if missing:
             self.banner.pack(fill="x")
 
         workspace = tk.Frame(root, bg=BG, padx=18, pady=8)
         workspace.pack(fill="both", expand=True)
-        brain_panel = tk.Frame(workspace, bg=BG)
+        brain_panel = tk.Frame(workspace, bg=PANEL)
         brain_panel.pack(side="right", fill="both", expand=True, padx=(12, 0))
-        tk.Label(brain_panel, text="FLY NETWORK  /  SCHEMATIC", fg=ACCENT, bg=BG,
-                 anchor="w", font=("Segoe UI", 10, "bold")).pack(fill="x")
+        section_label(brain_panel, "FLY NETWORK  /  SCHEMATIC").pack(fill="x")
         self.network_canvas = tk.Canvas(brain_panel, bg=BG, highlightthickness=0)
         self.network_canvas.pack(fill="both", expand=True)
         self.network_canvas.bind("<Configure>", lambda event: self.draw_network())
-        playback = tk.Frame(brain_panel, bg=BG)
+        playback = tk.Frame(brain_panel, bg=PANEL)
         playback.pack(fill="x")
-        tk.Button(playback, text="REPLAY", command=self.replay_trace).pack(side="left")
-        tk.Button(playback, text="PAUSE", command=self.pause_replay).pack(side="left")
+        styled_button(playback, "REPLAY", self.replay_trace, "muted").pack(side="left")
+        styled_button(playback, "PAUSE", self.pause_replay, "muted").pack(side="left")
         self.scrubber = tk.Scale(playback, from_=0, to=1, orient="horizontal", label="Replay timestep",
-                                 command=self.scrub_trace, bg=BG, fg=TEXT, highlightthickness=0)
+                                 command=self.scrub_trace, bg=PANEL, fg=TEXT, troughcolor=THEME["BG_ELEVATED"], activebackground=ACCENT, highlightthickness=0)
         self.scrubber.pack(side="left", fill="x", expand=True)
         tk.Scale(playback, variable=self.replay_speed, from_=50, to=1000, resolution=50,
-                 orient="horizontal", label="Replay ms/step", bg=BG, fg=TEXT,
+                  orient="horizontal", label="Replay ms/step", bg=PANEL, fg=TEXT, troughcolor=THEME["BG_ELEVATED"], activebackground=ACCENT,
                  highlightthickness=0, length=130).pack(side="left")
-        tk.Label(brain_panel, textvariable=self.candidates_text, fg=TEXT, bg=BG,
-                 anchor="w", justify="left", wraplength=400).pack(fill="x")
-        board_panel = tk.Frame(workspace, bg=BG)
+        tk.Label(brain_panel, textvariable=self.candidates_text, fg=TEXT, bg=PANEL,
+                 font=THEME["FONT_MONO"], anchor="w", justify="left", wraplength=400).pack(fill="x")
+        board_panel = tk.Frame(workspace, bg=PANEL)
         board_panel.pack(side="left", fill="both", expand=True)
-        self.canvas = tk.Canvas(board_panel, bg=BG, highlightthickness=0, cursor="hand2")
+        self.canvas = tk.Canvas(board_panel, bg=PANEL, highlightthickness=0, cursor="hand2")
         self.canvas.pack(side="left", fill="both", expand=True)
         self.canvas.bind("<Configure>", lambda event: self.draw())
         self.canvas.bind("<Button-1>", self.click)
 
         tk.Label(root, textvariable=self.status, fg=TEXT, bg=BG, anchor="w", font=("Segoe UI", 11, "bold")).pack(fill="x", padx=18)
         tk.Label(root, textvariable=self.detail, fg=MUTED, bg=BG, anchor="w", wraplength=1100).pack(fill="x", padx=18)
-        self.activity_canvas = tk.Canvas(root, height=1)
+        self.activity_canvas = tk.Canvas(root, height=1, bg=PANEL, highlightthickness=0)
         self.draw_activity()
         self.draw_network()
         self.root.after(50, self.poll_results)
@@ -176,6 +177,7 @@ class ChessApp:
         from flychess.diagnose import diagnose
         window = tk.Toplevel(self.root)
         window.title("Set up Fly model")
+        window.configure(bg=PANEL)
         window.geometry("850x560")
         graph = tk.StringVar(value=str(self.graph_path))
         checkpoint = tk.StringVar(value=str(self.checkpoint_path or find_checkpoint() or CHECKPOINT))
@@ -187,19 +189,19 @@ class ChessApp:
         for row, (name, variable, filename) in enumerate((("Connectome graph", graph, "full.npz"),
                                                            ("Neuron metadata", graph, "meta.npz"),
                                                            ("Trained chess checkpoint", checkpoint, None))):
-            tk.Label(window, text=name, anchor="w").grid(row=row, column=0, sticky="w", padx=10, pady=8)
-            tk.Entry(window, textvariable=variable, width=65).grid(row=row, column=1, sticky="ew")
+            tk.Label(window, text=name, anchor="w", bg=PANEL, fg=TEXT, font=THEME["FONT_UI"]).grid(row=row, column=0, sticky="w", padx=10, pady=8)
+            tk.Entry(window, textvariable=variable, width=65, bg=THEME["BG_ELEVATED"], fg=TEXT, insertbackground=TEXT).grid(row=row, column=1, sticky="ew")
             def locate(var=variable, is_graph=bool(filename)):
                 path = filedialog.askdirectory(parent=window) if is_graph else filedialog.askopenfilename(parent=window, filetypes=[("PyTorch checkpoint", "*.pt")])
                 if path:
                     var.set(path)
-            tk.Button(window, text="Locate existing files", command=locate).grid(row=row, column=2, padx=8)
+            styled_button(window, "Locate existing files", locate, "muted").grid(row=row, column=2, padx=8)
         window.columnconfigure(1, weight=1)
         tk.Label(window, text="Graph directory must contain full.npz and meta.npz. The builder expects "
                  "connections_export.csv, neurons_export.csv and neurotransmitter_predictions.feather. "
                  "The public FlyWire release uses a different schema; conversion is not verified.",
-                 wraplength=680, justify="left").grid(row=3, column=0, columnspan=3, padx=10, pady=10)
-        tk.Label(window, textvariable=status, wraplength=680, justify="left").grid(row=4, column=0, columnspan=3, padx=10)
+                 wraplength=680, justify="left", bg=PANEL, fg=TEXT).grid(row=3, column=0, columnspan=3, padx=10, pady=10)
+        tk.Label(window, textvariable=status, wraplength=680, justify="left", bg=PANEL, fg=TEXT).grid(row=4, column=0, columnspan=3, padx=10)
         results = queue.Queue()
         def validate():
             validate_button.configure(state="disabled")
@@ -244,11 +246,12 @@ class ChessApp:
             self.opponent.set("Fly model")
             window.destroy()
             self.new_game()
-        validate_button = tk.Button(window, text="Validate and test inference", command=validate)
+        validate_button = styled_button(window, "Validate and test inference", validate, "muted")
         validate_button.grid(row=5, column=0, pady=10)
-        play_button = tk.Button(window, text="Play Fly now", command=play_fly, state="disabled")
+        play_button = styled_button(window, "Play Fly now", play_fly)
+        play_button.configure(state="disabled")
         play_button.grid(row=5, column=1, pady=10)
-        tk.Button(window, text="Open FlyWire release", command=lambda: webbrowser.open("https://zenodo.org/records/10676866")).grid(row=6, column=0)
+        styled_button(window, "Open FlyWire release", lambda: webbrowser.open("https://zenodo.org/records/10676866"), "muted").grid(row=6, column=0)
         job = {"process": None, "canceled": False}
         output_lines = queue.Queue()
         def prepare_graph():
@@ -302,9 +305,10 @@ class ChessApp:
             if process is not None:
                 process.terminate()
                 status.set("Canceling preparation; existing graph and checkpoint are untouched.")
-        build_button = tk.Button(window, text="Download and build new graph", command=prepare_graph)
+        build_button = styled_button(window, "Download and build new graph", prepare_graph, "muted")
         build_button.grid(row=6, column=1)
-        cancel_button = tk.Button(window, text="Cancel build", command=cancel_build, state="disabled")
+        cancel_button = styled_button(window, "Cancel build", cancel_build, "danger")
+        cancel_button.configure(state="disabled")
         cancel_button.grid(row=6, column=2)
 
     def play_baseline(self):
@@ -524,25 +528,25 @@ class ChessApp:
                 x, y = x0 + col * cell, y0 + row * cell
                 color = LIGHT if (row + col) % 2 == 0 else DARK
                 if last and square in (last.from_square, last.to_square):
-                    color = "#8ad5d7" if (row + col) % 2 == 0 else "#338b96"
+                    color = THEME["ACCENT_GOLD"]
                 if square == self.selected:
                     color = ACCENT
                 self.canvas.create_rectangle(x, y, x + cell, y + cell, fill=color, outline="")
                 if square in destinations:
                     r = cell * (0.37 if self.board.piece_at(square) else 0.10)
                     self.canvas.create_oval(x + cell / 2 - r, y + cell / 2 - r, x + cell / 2 + r, y + cell / 2 + r,
-                                            outline="#194d60" if r > cell * 0.2 else "", fill="" if r > cell * 0.2 else "#194d60", width=3)
+                                            outline=THEME["BG_ELEVATED"] if r > cell * 0.2 else "", fill="" if r > cell * 0.2 else THEME["BG_ELEVATED"], width=3)
                 piece = self.board.piece_at(square)
                 if piece:
                     # A contrasting halo keeps both glyph sets legible on either square.
                     glyph = PIECES[piece.symbol()]
                     font = ("Segoe UI Symbol", max(12, int(cell * 0.62)))
-                    ink, halo = ("#f4ffff", "#102536") if piece.color == chess.WHITE else ("#102536", "#e5f5fa")
+                    ink, halo = (TEXT, BG) if piece.color == chess.WHITE else (BG, TEXT)
                     for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
                         self.canvas.create_text(x + cell / 2 + dx, y + cell / 2 + dy, text=glyph, font=font, fill=halo)
                     self.canvas.create_text(x + cell / 2, y + cell / 2, text=PIECES[piece.symbol()],
                                             font=font, fill=ink)
-                label_color = "#204b5b" if (row + col) % 2 == 0 else "#e5f5fa"
+                label_color = BG if (row + col) % 2 == 0 else TEXT
                 if col == 0:
                     self.canvas.create_text(x + 4, y + 3, anchor="nw", text=str(chess.square_rank(square) + 1), fill=label_color, font=("Segoe UI", max(7, int(cell * .12)), "bold"))
                 if row == 7:
@@ -598,7 +602,7 @@ class ChessApp:
             self.play(move)
         for piece_type in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT):
             move = next(m for m in candidates if m.promotion == piece_type)
-            tk.Button(row, text=chess.piece_name(piece_type).title(), command=lambda m=move: choose(m), padx=8, pady=5).pack(side="left", padx=3)
+            styled_button(row, chess.piece_name(piece_type).title(), lambda m=move: choose(m), "muted").pack(side="left", padx=3)
         def cancel():
             window.destroy()
             self.promotion_window = None

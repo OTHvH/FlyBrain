@@ -13,6 +13,7 @@ import numpy as np
 from flychess.gui.game import computer_move, material_text, outcome_text, square_at
 from flychess.gui.__main__ import ChessApp, find_checkpoint
 from flychess.gui.network_view import draw_network, prepare_network
+from flychess.gui.theme import THEME, blend
 
 
 class GuiGameTests(unittest.TestCase):
@@ -29,8 +30,8 @@ class GuiGameTests(unittest.TestCase):
         self.assertEqual(app.canvas.create_rectangle.call_count, 64)
         glyph_calls = [call for call in app.canvas.create_text.call_args_list
                        if call.kwargs.get("text") in ("\u2659", "\u265f")]
-        self.assertTrue(any(call.kwargs["fill"] == "#f4ffff" for call in glyph_calls))
-        self.assertTrue(any(call.kwargs["fill"] == "#102536" for call in glyph_calls))
+        self.assertTrue(any(call.kwargs["fill"] == THEME["TEXT_PRIMARY"] for call in glyph_calls))
+        self.assertTrue(any(call.kwargs["fill"] == THEME["BG_BASE"] for call in glyph_calls))
         app.canvas.winfo_width.return_value = 400
         self.assertEqual(app.geometry(), (0, 100, 50))
 
@@ -49,6 +50,7 @@ class GuiGameTests(unittest.TestCase):
              patch("flychess.gui.__main__.GRAPH_DIR", Path(directory) / "brain"), \
              patch("flychess.gui.__main__.CHECKPOINT", Path(directory) / "fly-chess.pt"), \
              patch("flychess.gui.__main__.PREFERENCES", Path(directory) / "preferences.json"), \
+             patch("flychess.gui.__main__.configure_ttk"), \
              patch("flychess.gui.__main__.tk.StringVar", Variable), \
              patch("flychess.gui.__main__.tk.IntVar", Variable), \
              patch("flychess.gui.__main__.tk.Frame"), \
@@ -188,8 +190,8 @@ class GuiGameTests(unittest.TestCase):
         canvas.create_oval.reset_mock()
         draw_network(canvas, network, 1)
         second = [call.kwargs["fill"] for call in canvas.create_oval.call_args_list]
-        self.assertEqual(first, ["#5ab45c", "#58a9ff"])
-        self.assertEqual(second, ["#ffb45c", "#acb45c"])
+        self.assertEqual(first, [blend("BG_ELEVATED", "ACCENT_GOLD", 0), blend("BG_ELEVATED", "TEXT_LABEL", 1)])
+        self.assertEqual(second, [blend("BG_ELEVATED", "ACCENT_GOLD", 1), blend("BG_ELEVATED", "ACCENT_GOLD", .5)])
         draw_network(canvas, None, 0)
         canvas.unbind.assert_called_once_with("<Motion>")
 
