@@ -21,7 +21,7 @@
 - Large PGN files are streamed one game at a time by the training dataset; do not load the whole dataset into memory.
 - `data/games-large.pgn` is a roughly 2 GB downloaded Lichess export and is ignored by Git. Preserve existing data and provenance files; downloaders refuse to overwrite outputs.
 - The full FlyWire graph and model may exceed available memory and have not been verified end-to-end. Synthetic tests do not prove real-data compatibility.
-- The configured FlyWire source/schema is not verified; inspect the actual source columns and licensing before changing the parser or claiming a real trained fly model.
+- The v783 source filenames and local headers were checked, and an existing real graph/checkpoint passed read-only CPU inference. Full staged conversion and licensing remain unverified; do not claim a trained playing strength from the two-step checkpoint.
 
 ## Testing Rules
 
