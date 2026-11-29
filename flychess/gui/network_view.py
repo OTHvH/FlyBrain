@@ -1,6 +1,7 @@
 """Validation and schematic rendering of backend-provided network traces."""
 
 import numpy as np
+from .theme import THEME, blend
 
 
 MAX_NODES = 192
@@ -38,12 +39,12 @@ def draw_network(canvas, network, timestep):
     if network is None:
         canvas.unbind("<Motion>")
         canvas.create_text(width / 2, height / 2, anchor="center", text="No network loaded\nSet up Fly to view activity",
-                            fill="#aab8b4", width=max(1, width - 16))
+                            fill=THEME["TEXT_MUTED"], width=max(1, width - 16))
         return
     trace, nodes, edges, roles, total = network
     scale = float(np.max(np.abs(trace))) or 1.0
     shown_edges = edges[:MAX_EDGES]
-    canvas.create_text(8, 5, anchor="nw", fill="#94c5ce", font=("Segoe UI", 9),
+    canvas.create_text(8, 5, anchor="nw", fill=THEME["TEXT_MUTED"], font=THEME["FONT_UI"],
                        text=(f"Connectivity layout, not anatomy | timestep {timestep + 1}/{len(trace)} | "
                              f"{len(nodes)}/{total} nodes | {len(shown_edges)}/{len(edges)} edges | state +/-{scale:.3g}\n"
                               "Edges: static connectivity, not measured flow | Nodes: signed state"),
@@ -62,28 +63,27 @@ def draw_network(canvas, network, timestep):
             positions[i] = (left + size * (0.29 + column * 0.20 + (lane - 1.5) * 0.035),
                             top + size * (0.27 + 0.49 * (row + 0.5) / rows))
         canvas.create_text(left + size * (0.29 + column * 0.20), top + size * 0.22,
-                           text=role.upper(), fill="#75bdc9", font=("Segoe UI", 7, "bold"))
+                           text=role.upper(), fill=THEME["TEXT_LABEL"], font=THEME["FONT_HEADER"])
     for source, target in shown_edges:
         x1, y1 = positions[source]
         x2, y2 = positions[target]
-        color = "#31505d"
+        color = THEME["BORDER"]
         if source == target:
             canvas.create_oval(x1 - 5, y1 - 8, x1 + 5, y1 + 2, outline=color, width=1)
         else:
             canvas.create_line(x1, y1, x2, y2, fill=color, width=1, arrow="last", arrowshape=(5, 6, 2))
     for i, (x, y) in enumerate(positions):
         value = trace[timestep, i] / scale
-        intensity = int(90 + 165 * abs(value))
-        color = f"#{intensity:02x}b45c" if value >= 0 else f"#58a9{intensity:02x}"
+        color = blend("BG_ELEVATED", "ACCENT_GOLD" if value >= 0 else "TEXT_LABEL", abs(value))
         radius = max(1.5, min(3.0, size * 0.008))
-        canvas.create_oval(x - radius, y - radius, x + radius, y + radius, fill=color, outline="#c4f4f2", tags=(f"node{i}",))
+        canvas.create_oval(x - radius, y - radius, x + radius, y + radius, fill=color, outline=THEME["TEXT_MUTED"], tags=(f"node{i}",))
     # IDs and roles remain available on hover rather than inventing meaning for colors.
     def show(event):
         nearest = min(range(len(nodes)), key=lambda i: (positions[i][0] - event.x) ** 2 + (positions[i][1] - event.y) ** 2)
         x, y = positions[nearest]
         if (x - event.x) ** 2 + (y - event.y) ** 2 <= max(4, radius + 2) ** 2:
             canvas.delete("node_info")
-            canvas.create_text(8, height - 4, anchor="sw", fill="#edf1eb", tags="node_info",
+            canvas.create_text(8, height - 4, anchor="sw", fill=THEME["TEXT_PRIMARY"], font=THEME["FONT_MONO"], tags="node_info",
                                text=f"Node {nodes[nearest]} | {roles[nearest]} | state {trace[timestep, nearest]:.4g}")
         else:
             canvas.delete("node_info")

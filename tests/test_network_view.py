@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import numpy as np
 
 from flychess.gui.network_view import MAX_EDGES, draw_network, prepare_network
+from flychess.gui.theme import THEME
 
 
 class NetworkViewTests(unittest.TestCase):
@@ -24,7 +25,7 @@ class NetworkViewTests(unittest.TestCase):
         network = prepare_network(result)
         canvas = self.canvas()
         draw_network(canvas, network, 0)
-        self.assertTrue(all(call.kwargs["fill"] == "#31505d"
+        self.assertTrue(all(call.kwargs["fill"] == THEME["BORDER"]
                             for call in canvas.create_line.call_args_list))
         centers = [((call.args[0] + call.args[2]) / 2, (call.args[1] + call.args[3]) / 2)
                    for call in canvas.create_oval.call_args_list if "tags" in call.kwargs]
@@ -34,7 +35,7 @@ class NetworkViewTests(unittest.TestCase):
         canvas.create_line.reset_mock()
         draw_network(canvas, network, 1)
         lines = canvas.create_line.call_args_list
-        self.assertTrue(all(line.kwargs["fill"] == "#31505d" for line in lines))
+        self.assertTrue(all(line.kwargs["fill"] == THEME["BORDER"] for line in lines))
         self.assertTrue(all(call.kwargs["arrow"] == "last" for call in lines))
         self.assertTrue(any("static connectivity, not measured flow" in call.kwargs.get("text", "")
                             for call in canvas.create_text.call_args_list))
