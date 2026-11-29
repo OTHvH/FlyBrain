@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 import random
+import hashlib
 from pathlib import Path
 
 import chess
@@ -10,6 +11,30 @@ import chess.engine
 import chess.pgn
 
 from flychess.gui.brain_backend import BrainBackend
+
+
+def load_openings(path):
+    """Read distinct valid opening positions from a user-supplied PGN suite."""
+    openings = []
+    seen = set()
+    with Path(path).open(encoding="utf-8-sig") as stream:
+        while True:
+            game = chess.pgn.read_game(stream)
+            if game is None:
+                break
+            if game.errors:
+                raise ValueError("Opening PGN contains parse errors")
+            board = game.end().board()
+            if not board.is_valid() or board.is_game_over(claim_draw=True):
+                raise ValueError("Opening PGN contains an invalid or terminal position")
+            fen = board.fen()
+            if fen in seen:
+                raise ValueError("Opening suite contains duplicate positions")
+            seen.add(fen)
+            openings.append((hashlib.sha256(fen.encode("ascii")).hexdigest(), board))
+    if not openings:
+        raise ValueError("Opening PGN contains no positions")
+    return openings
 
 
 def estimate_strength(games, reference_elo, *, seed=0, samples=5000):
@@ -64,9 +89,13 @@ def main():
     parser.add_argument("--nodes", type=int, default=1000, help="UCI search nodes per move")
     parser.add_argument("--timesteps", type=int, default=8)
     parser.add_argument("--elo", type=int, help="Requested UCI_Elo (requires engine UCI_LimitStrength support)")
+    parser.add_argument("--openings", type=Path, help="PGN suite: one distinct nonterminal opening per game")
     args = parser.parse_args()
     if min(args.pairs, args.nodes, args.timesteps) <= 0:
         parser.error("pairs, nodes and timesteps must be positive")
+    openings = load_openings(args.openings) if args.openings else [("startpos", chess.Board())] * args.pairs
+    if len(openings) < args.pairs:
+        parser.error("opening suite contains fewer positions than requested pairs")
     backend = BrainBackend(args.checkpoint, args.graph, timesteps=args.timesteps)
     engine = chess.engine.SimpleEngine.popen_uci(str(args.engine))
     try:
@@ -80,12 +109,15 @@ def main():
         args.output.mkdir(parents=True, exist_ok=False)
         summary = {"checkpoint": str(args.checkpoint.resolve()), "graph": str(args.graph.resolve()),
                    "engine": engine.id, "nodes_per_move": args.nodes, "timesteps": args.timesteps,
-                   "requested_elo": args.elo, "games": []}
+                   "requested_elo": args.elo, "opening_suite": str(args.openings.resolve()) if args.openings else None,
+                   "games": []}
         with (args.output / "games.pgn").open("x", encoding="utf-8") as pgn:
             for pair in range(args.pairs):
                 for fly_color in (chess.WHITE, chess.BLACK):
-                    board = chess.Board()
+                    opening_id, opening = openings[pair]
+                    board = opening.copy()
                     game = chess.pgn.Game()
+                    game.setup(board)
                     game.headers.update({"Event": "FlyChess smoke benchmark", "White": "Fly" if fly_color else engine.id.get("name", "UCI"),
                                          "Black": engine.id.get("name", "UCI") if fly_color else "Fly"})
                     node = game
@@ -102,7 +134,7 @@ def main():
                     game.headers["Result"] = outcome.result()
                     pgn.write(str(game) + "\n\n")
                     pgn.flush()
-                    summary["games"].append({"pair": pair, "opening_id": "startpos",
+                    summary["games"].append({"pair": pair, "opening_id": opening_id,
                                              "fly": "white" if fly_color else "black", "result": outcome.result()})
         summary["estimated_elo_under_these_benchmark_conditions"] = estimate_strength(summary["games"], args.elo)
         (args.output / "results.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

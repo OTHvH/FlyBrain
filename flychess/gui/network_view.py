@@ -66,16 +66,18 @@ def draw_network(canvas, network, timestep):
     left, top = (width - size) / 2, 32 + max(0, height - 70 - size) / 2
     if network is None:
         canvas.unbind("<Motion>")
-        canvas.create_text(width / 2, height / 2, anchor="center", text="No network loaded\nSet up Fly to view activity",
+        canvas.create_text(width / 2, height / 2, anchor="center", text="No activation data — waiting for Fly inference",
                             fill=THEME["TEXT_MUTED"], width=max(1, width - 16))
         return
     trace, nodes, edges, roles, total = network
-    scale = float(np.max(np.abs(trace))) or 1.0
+    state = trace[timestep]
     shown_edges = edges[:MAX_EDGES]
     canvas.create_text(8, 5, anchor="nw", fill=THEME["TEXT_MUTED"], font=THEME["FONT_UI"],
-                       text=(f"Connectivity layout, not anatomy | timestep {timestep + 1}/{len(trace)} | "
-                             f"{len(nodes)}/{total} nodes | {len(shown_edges)}/{len(edges)} edges | state +/-{scale:.3g}\n"
-                              "Edges: static connectivity, not measured flow | Nodes: signed state"),
+                       text=(f"Node activation · step {timestep + 1}/{len(trace)} | "
+                             f"active: {int(np.count_nonzero(state > .05))} pos  {int(np.count_nonzero(state < -.05))} neg | "
+                             f"mean |state|: {np.mean(np.abs(state)):.4f}\n"
+                             f"Schematic, not anatomy · {len(nodes)}/{total} nodes · {len(shown_edges)}/{len(edges)} edges · "
+                             "edge brightness indicates endpoint states, not measured flow"),
                        width=max(1, width - 16))
     # Role columns are conceptual, not anatomical; unknown roles remain central.
     columns = {"sensory": [], "central": [], "descending": []}
@@ -96,14 +98,16 @@ def draw_network(canvas, network, timestep):
     for source, target in shown_edges:
         x1, y1 = positions[source]
         x2, y2 = positions[target]
-        color = THEME["BORDER"]
+        active = int(abs(state[source]) > .1) + int(abs(state[target]) > .1)
+        color = THEME["BORDER"] if active else THEME["BG_ELEVATED"]
+        stipple = "" if active == 2 else ("gray50" if active == 1 else "gray25")
         if source == target:
-            canvas.create_oval(x1 - 5, y1 - 8, x1 + 5, y1 + 2, outline=color, width=1)
+            canvas.create_oval(x1 - 5, y1 - 8, x1 + 5, y1 + 2, outline=color, width=1, outlinestipple=stipple)
         else:
-            canvas.create_line(x1, y1, x2, y2, fill=color, width=1, arrow="last", arrowshape=(5, 6, 2))
+            canvas.create_line(x1, y1, x2, y2, fill=color, stipple=stipple, width=1, arrow="last", arrowshape=(5, 6, 2))
     for i, (x, y) in enumerate(positions):
-        value = trace[timestep, i] / scale
-        color = blend("BG_ELEVATED", "ACCENT_GOLD" if value >= 0 else "TEXT_LABEL", abs(value))
+        value = state[i]
+        color = blend("BG_ELEVATED", "ACCENT" if value >= 0 else "ACCENT_RED", min(abs(value) / .3, 1))
         radius = max(1.5, min(3.0, size * 0.008))
         canvas.create_oval(x - radius, y - radius, x + radius, y + radius, fill=color, outline=THEME["TEXT_MUTED"], tags=(f"node{i}",))
     # IDs and roles remain available on hover rather than inventing meaning for colors.

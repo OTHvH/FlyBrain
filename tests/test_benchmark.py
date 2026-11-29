@@ -1,6 +1,8 @@
 import unittest
+import tempfile
+from pathlib import Path
 
-from flychess.benchmark import estimate_strength
+from flychess.benchmark import estimate_strength, load_openings
 
 
 class EstimateTests(unittest.TestCase):
@@ -29,3 +31,14 @@ class EstimateTests(unittest.TestCase):
         games = [{"pair": pair, "opening_id": "startpos", "fly": color, "result": "1-0"}
                  for pair in range(12) for color in ("white", "black")]
         self.assertIn("insufficient evidence", estimate_strength(games, 1500)["status"])
+
+    def test_opening_suite_preserves_move_history_and_rejects_duplicates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "openings.pgn"
+            path.write_text('[Event "A"]\n\n1. e4 e5 *\n\n[Event "B"]\n\n1. d4 d5 *\n', encoding="utf-8")
+            openings = load_openings(path)
+            self.assertEqual(len(openings), 2)
+            self.assertEqual(len(openings[0][1].move_stack), 2)
+            path.write_text('[Event "A"]\n\n1. e4 e5 *\n\n[Event "B"]\n\n1. e4 e5 *\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                load_openings(path)

@@ -15,7 +15,7 @@ class NetworkViewTests(unittest.TestCase):
         canvas.winfo_height.return_value = 400
         return canvas
 
-    def test_roles_and_static_edges(self):
+    def test_roles_and_endpoint_based_edges(self):
         result = SimpleNamespace(
             trace=np.array([[0.0, 1.0, -0.5], [0.8, 0.0, 0.0]]),
             node_indices=np.array([3, 4, 5]),
@@ -25,8 +25,7 @@ class NetworkViewTests(unittest.TestCase):
         network = prepare_network(result)
         canvas = self.canvas()
         draw_network(canvas, network, 0)
-        self.assertTrue(all(call.kwargs["fill"] == THEME["BORDER"]
-                            for call in canvas.create_line.call_args_list))
+        self.assertEqual([call.kwargs["stipple"] for call in canvas.create_line.call_args_list], ["", "gray50"])
         centers = [((call.args[0] + call.args[2]) / 2, (call.args[1] + call.args[3]) / 2)
                    for call in canvas.create_oval.call_args_list if "tags" in call.kwargs]
         self.assertLess(centers[1][0], centers[2][0])
@@ -35,13 +34,24 @@ class NetworkViewTests(unittest.TestCase):
         canvas.create_line.reset_mock()
         draw_network(canvas, network, 1)
         lines = canvas.create_line.call_args_list
-        self.assertTrue(all(line.kwargs["fill"] == THEME["BORDER"] for line in lines))
+        self.assertEqual([line.kwargs["stipple"] for line in lines], ["gray25", "gray50"])
         self.assertTrue(all(call.kwargs["arrow"] == "last" for call in lines))
-        self.assertTrue(any("static connectivity, not measured flow" in call.kwargs.get("text", "")
+        self.assertTrue(any("not measured flow" in call.kwargs.get("text", "")
                             for call in canvas.create_text.call_args_list))
         handler = canvas.bind.call_args.args[1]
         handler(SimpleNamespace(x=centers[1][0], y=centers[1][1]))
         self.assertIn("Node 4 | sensory | state 0", canvas.create_text.call_args.kwargs["text"])
+
+    def test_signed_node_colors_and_timestep_statistics(self):
+        result = SimpleNamespace(trace=np.array([[0., .15, -.15, .4, -.4]]),
+                                 node_indices=np.arange(5), node_roles=["central"] * 5,
+                                 edges=np.empty((0, 2), dtype=int))
+        canvas = self.canvas()
+        draw_network(canvas, prepare_network(result), 0)
+        colors = [call.kwargs["fill"] for call in canvas.create_oval.call_args_list if "tags" in call.kwargs]
+        self.assertEqual(colors, ["#21262d", "#10786a", "#803c40", "#00c9a7", "#e05252"])
+        self.assertTrue(any("active: 2 pos  2 neg | mean |state|: 0.2200" in call.kwargs.get("text", "")
+                            for call in canvas.create_text.call_args_list))
 
     def test_display_cap_preserves_trace_and_induced_edges(self):
         n = 210
