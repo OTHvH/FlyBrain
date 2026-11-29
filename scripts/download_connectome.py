@@ -3,10 +3,8 @@ Phase 1 — Download the FlyWire FAFB v783 connectome files.
 
 Run:  python scripts/download_connectome.py
 
-Files saved to data/:
-  connections_export.csv               ~1.5 GB  (pre/post ids, syn_count)
-  neurons_export.csv                   ~30  MB  (cell type, super_class, side)
-  neurotransmitter_predictions.feather ~16  MB  (ACh=exc, GABA/Glu=inh)
+Downloads raw release files to data/flywire-v783/. Run
+scripts/prepare_connectome.py to convert and build in a new directory.
 """
 
 import pathlib
@@ -14,14 +12,14 @@ import tempfile
 import requests
 from tqdm import tqdm
 
-DATA_DIR = pathlib.Path(__file__).parent.parent / "data"
+DATA_DIR = pathlib.Path(__file__).resolve().parent.parent / "data" / "flywire-v783"
 
 BASE = "https://storage.googleapis.com/flywire-data/codex/data/fafb/783"
 
 FILES = [
-    "connections_export.csv",
-    "neurons_export.csv",
-    "neurotransmitter_predictions.feather",
+    "neurons.csv.gz",
+    "classification.csv.gz",
+    "connections.csv.gz",
 ]
 
 
@@ -60,4 +58,4 @@ if __name__ == "__main__":
     print("=" * 50)
     for f in FILES:
         download(f)
-    print("\nAll files ready. Run:  python scripts/build_brain.py")
+    print("\nRaw files ready. Run: python scripts/prepare_connectome.py --offline --output data/prepared-v783")

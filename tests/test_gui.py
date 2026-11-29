@@ -48,6 +48,7 @@ class GuiGameTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, \
              patch("flychess.gui.__main__.GRAPH_DIR", Path(directory) / "brain"), \
              patch("flychess.gui.__main__.CHECKPOINT", Path(directory) / "fly-chess.pt"), \
+             patch("flychess.gui.__main__.PREFERENCES", Path(directory) / "preferences.json"), \
              patch("flychess.gui.__main__.tk.StringVar", Variable), \
              patch("flychess.gui.__main__.tk.IntVar", Variable), \
              patch("flychess.gui.__main__.tk.Frame"), \

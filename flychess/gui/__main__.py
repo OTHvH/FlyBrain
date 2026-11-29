@@ -1,8 +1,12 @@
 """Launch the standalone graphical chess board."""
 
 import math
+import json
+import os
 import queue
 import re
+import subprocess
+import sys
 import threading
 import tkinter as tk
 import webbrowser
@@ -25,6 +29,7 @@ ACCENT = "#52dce5"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 GRAPH_DIR = PROJECT_ROOT / "data" / "brain"
 CHECKPOINT = PROJECT_ROOT / "checkpoints" / "fly-chess.pt"
+PREFERENCES = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "FlyChess" / "model-paths.json"
 PIECES = {"P": "\u2659", "N": "\u2658", "B": "\u2657", "R": "\u2656", "Q": "\u2655", "K": "\u2654",
           "p": "\u265f", "n": "\u265e", "b": "\u265d", "r": "\u265c", "q": "\u265b", "k": "\u265a"}
 
@@ -47,6 +52,17 @@ def missing_fly_artifacts():
     if find_checkpoint() is None:
         missing.append(f"checkpoint {CHECKPOINT} or {CHECKPOINT.parent / 'fly-chess-step<N>.pt'}")
     return missing
+
+
+def saved_model_paths():
+    try:
+        data = json.loads(PREFERENCES.read_text(encoding="utf-8"))
+        graph, checkpoint = Path(data["graph"]), Path(data["checkpoint"])
+        if (graph / "full.npz").is_file() and (graph / "meta.npz").is_file() and checkpoint.is_file():
+            return graph, checkpoint
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return GRAPH_DIR, None
 
 
 class ChessApp:
@@ -84,8 +100,7 @@ class ChessApp:
         self.live_trace = []
         self.replay_pending = None
         self.replay_speed = tk.IntVar(value=150)
-        self.graph_path = GRAPH_DIR
-        self.checkpoint_path = None
+        self.graph_path, self.checkpoint_path = saved_model_paths()
 
         header = tk.Frame(root, bg=BG, padx=24, pady=12)
         header.pack(fill="x")
@@ -93,6 +108,7 @@ class ChessApp:
         tk.Label(header, text="CHESS", fg=TEXT, bg=BG, font=("Segoe UI", 20, "bold")).pack(side="left")
         tk.Label(header, text="  /  PLAY CONSOLE", fg=MUTED, bg=BG, font=("Segoe UI", 9, "bold")).pack(side="left", pady=5)
         tk.Button(header, text="NEW GAME", command=self.new_game).pack(side="right")
+        tk.Button(header, text="Set up Fly", command=self.show_setup).pack(side="right")
         side = ttk.Combobox(header, textvariable=self.color, values=("White", "Black"), state="readonly", width=7)
         side.pack(side="right", padx=8)
         side.bind("<<ComboboxSelected>>", lambda event: self.new_game())
@@ -157,12 +173,17 @@ class ChessApp:
         self.draw_activity()
 
     def show_setup(self):
+        from flychess.diagnose import diagnose
         window = tk.Toplevel(self.root)
         window.title("Set up Fly model")
-        window.geometry("720x420")
+        window.geometry("850x560")
         graph = tk.StringVar(value=str(self.graph_path))
         checkpoint = tk.StringVar(value=str(self.checkpoint_path or find_checkpoint() or CHECKPOINT))
-        status = tk.StringVar(value="Choose existing files, then validate them together.")
+        summary = diagnose(graph.get(), checkpoint.get())
+        status = tk.StringVar(value=f"Graph: {summary['graph_dir']} | full.npz: {summary['full_npz']} | "
+                              f"meta.npz: {summary['meta_npz']}\nCheckpoint: {summary['checkpoint']} | "
+                              f"exists: {summary['checkpoint_exists']}\nPGN: {', '.join(summary['pgn']) or 'none'} | "
+                              f"CPU: {summary['cpu']} | device: {summary['device']}")
         for row, (name, variable, filename) in enumerate((("Connectome graph", graph, "full.npz"),
                                                            ("Neuron metadata", graph, "meta.npz"),
                                                            ("Trained chess checkpoint", checkpoint, None))):
@@ -181,6 +202,7 @@ class ChessApp:
         tk.Label(window, textvariable=status, wraplength=680, justify="left").grid(row=4, column=0, columnspan=3, padx=10)
         results = queue.Queue()
         def validate():
+            validate_button.configure(state="disabled")
             status.set("Loading graph and checkpoint, testing one legal inference...")
             graph_path, checkpoint_path, timesteps = graph.get(), checkpoint.get(), self.timesteps.get()
             def work():
@@ -204,18 +226,86 @@ class ChessApp:
                 return
             if ok:
                 self.graph_path, self.checkpoint_path = map(Path, value)
+                try:
+                    PREFERENCES.parent.mkdir(parents=True, exist_ok=True)
+                    PREFERENCES.write_text(json.dumps({"graph": str(self.graph_path.resolve()),
+                                                       "checkpoint": str(self.checkpoint_path.resolve())}), encoding="utf-8")
+                except OSError as exc:
+                    status.set("Validation passed, but preferences could not be saved: " + str(exc))
+                    play_button.configure(state="normal")
+                    validate_button.configure(state="normal")
+                    return
                 status.set("Validation passed. Choose Play Fly now.")
                 play_button.configure(state="normal")
             else:
                 status.set("Validation failed: " + value)
+            validate_button.configure(state="normal")
         def play_fly():
             self.opponent.set("Fly model")
             window.destroy()
             self.new_game()
-        tk.Button(window, text="Validate and test inference", command=validate).grid(row=5, column=0, pady=10)
+        validate_button = tk.Button(window, text="Validate and test inference", command=validate)
+        validate_button.grid(row=5, column=0, pady=10)
         play_button = tk.Button(window, text="Play Fly now", command=play_fly, state="disabled")
         play_button.grid(row=5, column=1, pady=10)
         tk.Button(window, text="Open FlyWire release", command=lambda: webbrowser.open("https://zenodo.org/records/10676866")).grid(row=6, column=0)
+        job = {"process": None, "canceled": False}
+        output_lines = queue.Queue()
+        def prepare_graph():
+            parent = filedialog.askdirectory(parent=window, title="Choose a parent directory for a new prepared graph")
+            if not parent:
+                return
+            target = Path(parent) / "prepared-v783"
+            if target.exists():
+                status.set(f"Refusing to overwrite {target}; choose another parent directory.")
+                return
+            build_button.configure(state="disabled")
+            cancel_button.configure(state="normal")
+            job["canceled"] = False
+            status.set("Downloading cached inputs and preparing a new graph; this may take a long time.")
+            def work():
+                try:
+                    process = subprocess.Popen([sys.executable, "-u", "-m", "scripts.prepare_connectome",
+                                                "--cache", str(PROJECT_ROOT / "data" / "flywire-v783"),
+                                                "--output", str(target)], cwd=str(PROJECT_ROOT),
+                                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                               text=True, encoding="utf-8", errors="replace")
+                    job["process"] = process
+                    if job["canceled"]:
+                        process.terminate()
+                    for line in process.stdout:
+                        output_lines.put(("progress", line.strip()))
+                    output_lines.put(("exit", process.wait()))
+                except Exception as exc:
+                    output_lines.put(("error", str(exc)))
+            threading.Thread(target=work, daemon=True).start()
+            poll_build()
+        def poll_build():
+            if not window.winfo_exists():
+                return
+            try:
+                while True:
+                    kind, value = output_lines.get_nowait()
+                    if kind == "progress" and value:
+                        status.set("Preparing: " + value[-450:])
+                    elif kind in ("exit", "error"):
+                        job["process"] = None
+                        build_button.configure(state="normal")
+                        cancel_button.configure(state="disabled")
+                        status.set("Preparation complete. Locate the new prepared-v783/brain folder and validate it with a compatible checkpoint." if kind == "exit" and value == 0 else f"Preparation failed or canceled: {value}. Retry in a new output directory.")
+                        return
+            except queue.Empty:
+                window.after(100, poll_build)
+        def cancel_build():
+            job["canceled"] = True
+            process = job["process"]
+            if process is not None:
+                process.terminate()
+                status.set("Canceling preparation; existing graph and checkpoint are untouched.")
+        build_button = tk.Button(window, text="Download and build new graph", command=prepare_graph)
+        build_button.grid(row=6, column=1)
+        cancel_button = tk.Button(window, text="Cancel build", command=cancel_build, state="disabled")
+        cancel_button.grid(row=6, column=2)
 
     def play_baseline(self):
         self.opponent.set("Baseline heuristic")
