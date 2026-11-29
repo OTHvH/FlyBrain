@@ -6,9 +6,10 @@ The repository has a chess encoder, legal move selection, a connectome graph
 builder, a recurrent model, and a supervised PGN training loop. Synthetic tests
 exercise these components. A graphical game offers a simple heuristic opponent
 and can load compatible model artifacts, but no trained checkpoint is provided.
-The configured FlyWire download endpoint returned HTTP 404 when checked. Real
-input schemas, neuron classifications, resource requirements, and training
-quality have not yet been validated.
+The v783 source filenames and local headers have been checked and a staged
+conversion implemented. An existing real graph and two-step CPU checkpoint
+passed read-only inference; a full staged rebuild and training quality have
+not yet been validated.
 
 ## Milestones
 
@@ -35,5 +36,5 @@ quality have not yet been validated.
 
 ## Immediate next step
 
-Replace the broken data source with a verified official source and test the
-actual schema before generating a full graph or promising a playable release.
+Verify the staged conversion against the full release in a separate output,
+check licensing, and preserve the existing graph and checkpoint.
