@@ -8,3 +8,4 @@ data/*.pgn
 data/brain/*.npz
 data/flywire-v783/
 data/.flywire-stage-*/
+data/elo.json

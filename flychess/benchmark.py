@@ -15,7 +15,13 @@ from flychess.gui.brain_backend import BrainBackend
 def estimate_strength(games, reference_elo, *, seed=0, samples=5000):
     """Paired bootstrap interval, conditional on these openings and reference settings."""
     groups = {}
+    pair_openings = {}
     for game in games:
+        if game.get("opening_id") is not None:
+            opening = game["opening_id"]
+            if game["pair"] in pair_openings and pair_openings[game["pair"]] != opening:
+                raise ValueError("paired games must share an opening")
+            pair_openings[game["pair"]] = opening
         result, color = game["result"], game["fly"]
         if result not in ("1-0", "0-1", "1/2-1/2") or color not in ("white", "black"):
             raise ValueError("invalid completed game")
@@ -27,6 +33,11 @@ def estimate_strength(games, reference_elo, *, seed=0, samples=5000):
     pairs = [sum(pair.values()) / 2 for pair in groups.values() if set(pair) == {"white", "black"}]
     if reference_elo is None or len(pairs) < 10:
         return {"status": "insufficient evidence", "complete_pairs": len(pairs)}
+    opening_ids = {pair_openings[key] for key, pair in groups.items()
+                   if set(pair) == {"white", "black"} and key in pair_openings}
+    if len(opening_ids) < 10 or len(opening_ids) != len(pairs):
+        return {"status": "insufficient evidence: fewer than 10 distinct recorded openings",
+                "complete_pairs": len(pairs), "distinct_openings": len(opening_ids)}
     score = sum(pairs) / len(pairs)
     if score in (0, 1):
         return {"status": "insufficient evidence: all wins or all losses", "score": score, "complete_pairs": len(pairs)}
@@ -91,7 +102,8 @@ def main():
                     game.headers["Result"] = outcome.result()
                     pgn.write(str(game) + "\n\n")
                     pgn.flush()
-                    summary["games"].append({"pair": pair, "fly": "white" if fly_color else "black", "result": outcome.result()})
+                    summary["games"].append({"pair": pair, "opening_id": "startpos",
+                                             "fly": "white" if fly_color else "black", "result": outcome.result()})
         summary["estimated_elo_under_these_benchmark_conditions"] = estimate_strength(summary["games"], args.elo)
         (args.output / "results.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     finally:

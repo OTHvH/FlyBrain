@@ -11,13 +11,15 @@ import threading
 import tkinter as tk
 import webbrowser
 from pathlib import Path
-from tkinter import ttk, filedialog
+from tkinter import ttk, filedialog, messagebox
 
 import chess
+from flychess import elo
 
-from .game import computer_move, material_text, outcome_text, square_at
-from .network_view import draw_network, prepare_network
-from .theme import THEME, configure_ttk, section_label, styled_button
+from .game import (VALUES, captured_pieces, computer_move, material_balance,
+                   material_text, opening_name, outcome_text, san_history, square_at)
+from .network_view import MAX_EDGES, bind_column_tooltips, draw_network, prepare_network
+from .theme import THEME, blend, configure_ttk, section_label, styled_button
 
 
 BG = THEME["BG_BASE"]
@@ -76,6 +78,17 @@ class ChessApp:
         root.geometry("1200x820")
         self.board = chess.Board()
         self.human = chess.WHITE
+        self.orientation = chess.WHITE
+        self.resigned = False
+        self.result_recorded = False
+        self.rating_error = None
+        try:
+            ratings = elo.load_data(PROJECT_ROOT / "data" / "elo.json")
+        except (OSError, ValueError) as exc:
+            ratings = {"player": elo.DEFAULT_PLAYER_ELO, "fly": elo.DEFAULT_FLY_ELO, "history": []}
+            self.rating_error = str(exc)
+        self.player_elo, self.fly_elo, self.elo_history = ratings["player"], ratings["fly"], ratings["history"]
+        self.ai_cancel = threading.Event()
         self.selected = None
         self.pending = None
         self.promotion_window = None
@@ -106,16 +119,24 @@ class ChessApp:
 
         header = tk.Frame(root, bg=BG, padx=24, pady=12)
         header.pack(fill="x")
-        tk.Label(header, text="FLY", fg=ACCENT, bg=BG, font=("Segoe UI", 20, "bold")).pack(side="left")
-        tk.Label(header, text="CHESS", fg=TEXT, bg=BG, font=("Segoe UI", 20, "bold")).pack(side="left")
-        tk.Label(header, text="  /  PLAY CONSOLE", fg=MUTED, bg=BG, font=("Segoe UI", 9, "bold")).pack(side="left", pady=5)
-        styled_button(header, "NEW GAME", self.new_game).pack(side="right")
-        styled_button(header, "Set up Fly", self.show_setup, "muted").pack(side="right")
-        side = ttk.Combobox(header, textvariable=self.color, values=("White", "Black"), state="readonly", width=7)
+        header_row = tk.Frame(header, bg=BG)
+        header_row.pack(fill="x")
+        tk.Label(header_row, text="FLY CHESS", fg=THEME["TEXT_LABEL"], bg=BG, font=THEME["FONT_HEADER"]).pack(side="left")
+        tk.Label(header_row, text="  /  PLAY CONSOLE", fg=MUTED, bg=BG, font=THEME["FONT_UI"]).pack(side="left", pady=5)
+        styled_button(header_row, "NEW GAME", self.new_game).pack(side="right")
+        styled_button(header_row, "Set up Fly", self.show_setup, "muted").pack(side="right")
+        side = ttk.Combobox(header_row, textvariable=self.color, values=("White", "Black"), state="readonly", width=7)
         side.pack(side="right", padx=8)
         side.bind("<<ComboboxSelected>>", lambda event: self.new_game())
-        ttk.Combobox(header, textvariable=self.opponent, values=("Fly model", "Baseline heuristic"),
+        ttk.Combobox(header_row, textvariable=self.opponent, values=("Fly model", "Baseline heuristic"),
                      state="readonly", width=20).pack(side="right")
+        status_bar = tk.Frame(header, bg=PANEL)
+        status_bar.pack(fill="x", pady=(6, 0))
+        self.turn_dot = tk.Canvas(status_bar, width=16, height=16, bg=PANEL, highlightthickness=0)
+        self.turn_dot.pack(side="left")
+        tk.Label(status_bar, textvariable=self.status, fg=TEXT, bg=PANEL, anchor="w", font=THEME["FONT_HEADER"]).pack(side="left")
+        self.phase_label = tk.Label(status_bar, fg=MUTED, bg=PANEL, font=THEME["FONT_UI"])
+        self.phase_label.pack(side="right")
         self.banner = tk.Frame(root, bg=PANEL, padx=12, pady=4)
         tk.Label(self.banner, text="Fly needs setup.", bg=PANEL, fg=TEXT).pack(side="left")
         styled_button(self.banner, "Set up Fly", self.show_setup, "muted").pack(side="left", padx=6)
@@ -125,32 +146,111 @@ class ChessApp:
 
         workspace = tk.Frame(root, bg=BG, padx=18, pady=8)
         workspace.pack(fill="both", expand=True)
-        brain_panel = tk.Frame(workspace, bg=PANEL)
+        self.panes = tk.PanedWindow(workspace, orient=tk.HORIZONTAL, bg=THEME["BORDER"],
+                                    sashwidth=8, sashrelief=tk.RAISED, showhandle=True)
+        self.panes.pack(fill="both", expand=True)
+        board_panel = tk.Frame(self.panes, bg=PANEL)
+        right_panel = tk.Frame(self.panes, bg=BG)
+        self.panes.add(board_panel, minsize=300, width=600, stretch="always")
+        self.panes.add(right_panel, minsize=240, width=450, stretch="always")
+        brain_panel = tk.Frame(right_panel, bg=PANEL)
         brain_panel.pack(side="right", fill="both", expand=True, padx=(12, 0))
-        section_label(brain_panel, "FLY NETWORK  /  SCHEMATIC").pack(fill="x")
+        section_label(brain_panel, "🧠 Fly Network").pack(fill="x")
+        badge_row = tk.Frame(brain_panel, bg=PANEL)
+        badge_row.pack(fill="x")
+        self.network_badges = []
+        for text in ("📡 0 sensory", "🔵 0 central", "⬇ 0 descending", "± — state"):
+            badge = tk.Label(badge_row, text=text, bg=THEME["BG_ELEVATED"], fg=ACCENT,
+                             padx=6, pady=2, font=THEME["FONT_MONO"])
+            badge.pack(side="left", padx=1)
+            self.network_badges.append(badge)
+        self.network_info = tk.Label(brain_panel, text="Displayed edges: 0/0 · Step 0/0",
+                                     bg=PANEL, fg=MUTED, font=THEME["FONT_MONO"], anchor="w")
+        self.network_info.pack(fill="x")
         self.network_canvas = tk.Canvas(brain_panel, bg=BG, highlightthickness=0)
         self.network_canvas.pack(fill="both", expand=True)
         self.network_canvas.bind("<Configure>", lambda event: self.draw_network())
+        bind_column_tooltips(self.network_canvas)
         playback = tk.Frame(brain_panel, bg=PANEL)
         playback.pack(fill="x")
-        styled_button(playback, "REPLAY", self.replay_trace, "muted").pack(side="left")
-        styled_button(playback, "PAUSE", self.pause_replay, "muted").pack(side="left")
-        self.scrubber = tk.Scale(playback, from_=0, to=1, orient="horizontal", label="Replay timestep",
-                                 command=self.scrub_trace, bg=PANEL, fg=TEXT, troughcolor=THEME["BG_ELEVATED"], activebackground=ACCENT, highlightthickness=0)
-        self.scrubber.pack(side="left", fill="x", expand=True)
+        styled_button(playback, "▶ Replay", self.replay_trace, "muted").pack(side="left")
+        styled_button(playback, "⏸ Pause", self.pause_replay, "muted").pack(side="left")
+        styled_button(playback, "⏮ Reset", self.reset_trace, "muted").pack(side="left")
+        slider_panel = tk.Frame(playback, bg=PANEL)
+        slider_panel.pack(side="left", fill="x", expand=True)
+        section_label(slider_panel, "⏱ Timestep").pack(fill="x")
+        self.scrubber = tk.Scale(slider_panel, from_=0, to=1, orient="horizontal",
+                                 command=self.scrub_trace, bg=THEME["BG_ELEVATED"], fg=TEXT, troughcolor=PANEL, activebackground=ACCENT, highlightthickness=0)
+        self.scrubber.pack(fill="x")
+        self.ticks = tk.Canvas(slider_panel, height=7, bg=PANEL, highlightthickness=0)
+        self.ticks.pack(fill="x")
+        self.ticks.bind("<Configure>", self.draw_ticks)
         tk.Scale(playback, variable=self.replay_speed, from_=50, to=1000, resolution=50,
                   orient="horizontal", label="Replay ms/step", bg=PANEL, fg=TEXT, troughcolor=THEME["BG_ELEVATED"], activebackground=ACCENT,
                  highlightthickness=0, length=130).pack(side="left")
-        tk.Label(brain_panel, textvariable=self.candidates_text, fg=TEXT, bg=PANEL,
-                 font=THEME["FONT_MONO"], anchor="w", justify="left", wraplength=400).pack(fill="x")
-        board_panel = tk.Frame(workspace, bg=PANEL)
-        board_panel.pack(side="left", fill="both", expand=True)
+        self.chosen_label = tk.Label(brain_panel, text="Chosen: —", fg=THEME["ACCENT_GOLD"], bg=PANEL,
+                                     font=THEME["FONT_HEADER"], anchor="w")
+        self.chosen_label.pack(fill="x")
+        self.policy_canvas = tk.Canvas(brain_panel, width=280, height=80, bg=PANEL, highlightthickness=0)
+        self.policy_canvas.pack(anchor="w")
+        history_panel = tk.Frame(right_panel, bg=PANEL, width=160, highlightbackground=THEME["BORDER"], highlightthickness=1)
+        history_panel.pack(side="right", fill="y", padx=(8, 0))
+        history_panel.pack_propagate(False)
+        section_label(history_panel, "📋 Moves").pack(fill="x")
+        history_body = tk.Frame(history_panel, bg=PANEL)
+        history_body.pack(fill="both", expand=True)
+        scrollbar = ttk.Scrollbar(history_body, orient="vertical")
+        scrollbar.pack(side="right", fill="y")
+        self.history_text = tk.Text(history_body, state=tk.DISABLED, font=THEME["FONT_MONO"],
+                                    bg=PANEL, fg=TEXT, selectbackground=ACCENT, width=18,
+                                    yscrollcommand=scrollbar.set, wrap="none", relief=tk.FLAT)
+        self.history_text.pack(fill="both", expand=True)
+        scrollbar.configure(command=self.history_text.yview)
+        self.history_text.tag_configure("latest", background=THEME["ACCENT_GOLD"], foreground=BG)
+        self.opening_label = tk.Label(history_panel, text="Opening: —", bg=PANEL, fg=MUTED,
+                                      font=THEME["FONT_MONO"], wraplength=150, justify="left")
+        self.opening_label.pack(fill="x")
+        self.material_bar = tk.Canvas(history_panel, height=12, width=160, bg=PANEL, highlightthickness=0)
+        self.material_bar.pack(fill="x")
+        self.material_bar.bind("<Configure>", lambda event: self.refresh_history())
+        self.material_label = tk.Label(history_panel, text="±0", bg=PANEL, fg=MUTED, font=THEME["FONT_MONO"])
+        self.material_label.pack()
+        self.fly_bar = tk.Frame(board_panel, bg=PANEL)
+        self.fly_bar.pack(side="top", fill="x")
+        self.fly_indicator = tk.Frame(self.fly_bar, bg=PANEL, width=2)
+        self.fly_indicator.pack(side="left", fill="y")
+        tk.Label(self.fly_bar, text="Fly Brain", bg=PANEL, fg=TEXT, font=THEME["FONT_UI"]).pack(side="left")
+        self.fly_material = tk.Label(self.fly_bar, bg=PANEL, fg=MUTED, font=THEME["FONT_UI"])
+        self.fly_material.pack(side="left", padx=8)
+        self.fly_elo_label = tk.Label(self.fly_bar, text=f"Local rating: {self.fly_elo}*", bg=THEME["BG_ELEVATED"], fg=THEME["ACCENT_GOLD"], font=THEME["FONT_UI"])
+        self.fly_elo_label.pack(side="right")
+        self.black_captures = tk.Label(board_panel, bg=PANEL, fg=MUTED, font=THEME["FONT_UI"], anchor="w")
+        self.black_captures.pack(side="top", fill="x")
+        controls = tk.Frame(board_panel, bg=PANEL)
+        controls.pack(side="bottom", fill="x")
+        self.undo_button = styled_button(controls, "⟲ Undo", self.undo, "muted")
+        self.undo_button.pack(side="left")
+        styled_button(controls, "↕ Flip", self.flip, "muted").pack(side="left")
+        self.resign_button = styled_button(controls, "⚑ Resign", self.resign, "danger")
+        self.resign_button.pack(side="left")
+        self.stop_button = styled_button(controls, "◼ Stop AI", self.stop_ai, "muted")
+        self.stop_button.pack(side="left")
+        self.you_bar = tk.Frame(board_panel, bg=PANEL)
+        self.you_bar.pack(side="bottom", fill="x")
+        self.you_indicator = tk.Frame(self.you_bar, bg=PANEL, width=2)
+        self.you_indicator.pack(side="left", fill="y")
+        tk.Label(self.you_bar, text="You", bg=PANEL, fg=TEXT, font=THEME["FONT_UI"]).pack(side="left")
+        self.you_material = tk.Label(self.you_bar, bg=PANEL, fg=MUTED, font=THEME["FONT_UI"])
+        self.you_material.pack(side="left", padx=8)
+        self.player_elo_label = tk.Label(self.you_bar, text=f"Local rating: {self.player_elo}*", bg=THEME["BG_ELEVATED"], fg=THEME["ACCENT_GOLD"], font=THEME["FONT_UI"])
+        self.player_elo_label.pack(side="right")
+        self.white_captures = tk.Label(board_panel, bg=PANEL, fg=MUTED, font=THEME["FONT_UI"], anchor="w")
+        self.white_captures.pack(side="bottom", fill="x")
         self.canvas = tk.Canvas(board_panel, bg=PANEL, highlightthickness=0, cursor="hand2")
-        self.canvas.pack(side="left", fill="both", expand=True)
+        self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", lambda event: self.draw())
         self.canvas.bind("<Button-1>", self.click)
 
-        tk.Label(root, textvariable=self.status, fg=TEXT, bg=BG, anchor="w", font=("Segoe UI", 11, "bold")).pack(fill="x", padx=18)
         tk.Label(root, textvariable=self.detail, fg=MUTED, bg=BG, anchor="w", wraplength=1100).pack(fill="x", padx=18)
         self.activity_canvas = tk.Canvas(root, height=1, bg=PANEL, highlightthickness=0)
         self.draw_activity()
@@ -364,6 +464,11 @@ class ChessApp:
         if self.promotion_window is not None:
             self.promotion_window.destroy()
             self.promotion_window = None
+        if hasattr(self, "ai_cancel"):
+            self.ai_cancel.set()
+        self.ai_cancel = threading.Event()
+        self.resigned = False
+        self.result_recorded = False
         self.board.reset()
         self.generation += 1
         self.active_opponent = mode
@@ -373,11 +478,15 @@ class ChessApp:
         self.network = None
         self.pause_replay()
         self.draw_network()
+        if hasattr(self, "policy_canvas"):
+            self.policy_canvas.delete("all")
+            self.chosen_label.configure(text="Chosen: —")
         self.prediction.set("No Fly model or model activity (baseline heuristic)" if mode == "Baseline heuristic"
                             else "Model prediction: unavailable")
         if hasattr(self, "candidates_text"):
             self.candidates_text.set("Candidates: awaiting Fly inference")
         self.human = chess.WHITE if self.color.get() == "White" else chess.BLACK
+        self.orientation = self.human
         self.selected = None
         self.refresh()
         if mode == "Fly model":
@@ -409,6 +518,7 @@ class ChessApp:
                 self.model_state = "error"
                 self.status.set("Fly model error")
                 self.detail.set(payload + "  |  Start a new game to retry")
+                self.update_controls()
                 if hasattr(self, "banner"):
                     self.banner.pack(fill="x", before=self.banner.master.winfo_children()[-1])
             elif kind == "load":
@@ -454,6 +564,8 @@ class ChessApp:
                         self.candidates_text.set("Final policy logits (legal moves): " +
                             ", ".join(f"{san} {score:.3f}" for san, score in candidates[:5]) +
                             f" | chosen: {self.board.san(result.move)}")
+                        if hasattr(self, "policy_canvas"):
+                            self.draw_policy(candidates, self.board.san(result.move))
                     self.network = network
                     if hasattr(self, "scrubber"):
                         self.scrubber.configure(to=max(0, len(network[0]) - 1))
@@ -469,12 +581,56 @@ class ChessApp:
 
     def draw_network(self):
         draw_network(self.network_canvas, self.network, self.network_timestep)
+        if hasattr(self, "network_badges"):
+            if self.network is None:
+                labels = ("📡 0 sensory", "🔵 0 central", "⬇ 0 descending", "± — state")
+                info = "Displayed edges: 0/0 · Step 0/0"
+            else:
+                trace, nodes, edges, roles, _ = self.network
+                state = float(sum(trace[self.network_timestep]) / len(nodes))
+                labels = (f"📡 {roles.count('sensory')} sensory", f"🔵 {roles.count('central')} central",
+                          f"⬇ {roles.count('descending')} descending", f"± {state:.4f} mean state")
+                info = f"Displayed edges: {min(len(edges), MAX_EDGES)}/{len(edges)} · Step {self.network_timestep + 1}/{len(trace)}"
+            for badge, text in zip(self.network_badges, labels):
+                badge.configure(text=text)
+            self.network_info.configure(text=info)
+
+    def draw_ticks(self, event):
+        self.ticks.delete("all")
+        for index in range(8):
+            x = 8 + max(0, event.width - 16) * index / 7
+            self.ticks.create_line(x, 0, x, 6, fill=MUTED)
+
+    def draw_policy(self, candidates, chosen):
+        """Show probabilities normalized over all legal logits; labels remain raw logits."""
+        self.policy_canvas.delete("all")
+        self.chosen_label.configure(text=f"Chosen: {chosen}")
+        if not candidates:
+            return
+        ranked = sorted(candidates, key=lambda item: item[1], reverse=True)
+        peak = ranked[0][1]
+        denominator = sum(math.exp(score - peak) for _, score in ranked)
+        for index, (move, score) in enumerate(ranked[:6]):
+            y = index * 13 + 1
+            width = 150 * math.exp(score - peak) / denominator
+            self.policy_canvas.create_text(2, y + 6, anchor="w", text=move, fill=TEXT, font=THEME["FONT_MONO"])
+            self.policy_canvas.create_rectangle(55, y + 2, 55 + width, y + 11,
+                                                fill=THEME["ACCENT_GOLD"] if move == chosen else blend("BG_BASE", "ACCENT", .6),
+                                                outline="")
+            self.policy_canvas.create_text(210, y + 6, anchor="w", text=f"{score:.3f}", fill=MUTED, font=THEME["FONT_MONO"])
 
     def pause_replay(self):
         pending = getattr(self, "replay_pending", None)
         if pending is not None:
             self.root.after_cancel(pending)
             self.replay_pending = None
+
+    def reset_trace(self):
+        self.pause_replay()
+        if self.network is not None and self.model_state != "thinking":
+            self.network_timestep = 0
+            self.scrubber.set(0)
+            self.draw_network()
 
     def scrub_trace(self, value):
         if self.network is not None and self.model_state != "thinking":
@@ -512,30 +668,32 @@ class ChessApp:
         self.pending = self.root.after(150, lambda: self.animate_network(generation, fen, move, timestep + 1))
 
     def geometry(self):
-        size = max(1, min(self.canvas.winfo_width(), self.canvas.winfo_height()))
+        size = max(1, min(self.canvas.winfo_width(), self.canvas.winfo_height()) - 40)
         return (self.canvas.winfo_width() - size) / 2, (self.canvas.winfo_height() - size) / 2, size / 8
 
     def draw(self):
         self.canvas.delete("all")
         x0, y0, cell = self.geometry()
+        if hasattr(self, "black_captures"):
+            captures = captured_pieces(self.board)
+            self.black_captures.configure(text="Black captures: " + " ".join(captures[chess.BLACK]))
+            self.white_captures.configure(text="White captures: " + " ".join(captures[chess.WHITE]))
         destinations = set()
         if self.selected is not None:
             destinations = {m.to_square for m in self.board.legal_moves if m.from_square == self.selected}
         last = self.board.peek() if self.board.move_stack else None
+        checked_king = self.board.king(self.board.turn) if self.board.is_check() else None
         for row in range(8):
             for col in range(8):
-                square = square_at(col, row, self.human)
+                square = square_at(col, row, getattr(self, "orientation", self.human))
                 x, y = x0 + col * cell, y0 + row * cell
-                color = LIGHT if (row + col) % 2 == 0 else DARK
-                if last and square in (last.from_square, last.to_square):
-                    color = THEME["ACCENT_GOLD"]
+                color = THEME["LIGHT_SQUARE"] if (row + col) % 2 == 0 else THEME["DARK_SQUARE"]
                 if square == self.selected:
                     color = ACCENT
                 self.canvas.create_rectangle(x, y, x + cell, y + cell, fill=color, outline="")
-                if square in destinations:
-                    r = cell * (0.37 if self.board.piece_at(square) else 0.10)
-                    self.canvas.create_oval(x + cell / 2 - r, y + cell / 2 - r, x + cell / 2 + r, y + cell / 2 + r,
-                                            outline=THEME["BG_ELEVATED"] if r > cell * 0.2 else "", fill="" if r > cell * 0.2 else THEME["BG_ELEVATED"], width=3)
+                if last and square in (last.from_square, last.to_square):
+                    self.canvas.create_rectangle(x, y, x + cell, y + cell,
+                                                 fill=THEME["ACCENT_GOLD"], stipple="gray50", outline="")
                 piece = self.board.piece_at(square)
                 if piece:
                     # A contrasting halo keeps both glyph sets legible on either square.
@@ -546,37 +704,215 @@ class ChessApp:
                         self.canvas.create_text(x + cell / 2 + dx, y + cell / 2 + dy, text=glyph, font=font, fill=halo)
                     self.canvas.create_text(x + cell / 2, y + cell / 2, text=PIECES[piece.symbol()],
                                             font=font, fill=ink)
-                label_color = BG if (row + col) % 2 == 0 else TEXT
+                if square in destinations:
+                    r = cell * .15
+                    self.canvas.create_oval(x + cell / 2 - r, y + cell / 2 - r, x + cell / 2 + r, y + cell / 2 + r,
+                                            fill=THEME["ACCENT"], stipple="gray75", outline="")
+                if square == checked_king:
+                    self.canvas.create_rectangle(x + 1.5, y + 1.5, x + cell - 1.5, y + cell - 1.5,
+                                                 outline=THEME["ACCENT_RED"], width=3)
                 if col == 0:
-                    self.canvas.create_text(x + 4, y + 3, anchor="nw", text=str(chess.square_rank(square) + 1), fill=label_color, font=("Segoe UI", max(7, int(cell * .12)), "bold"))
+                    self.canvas.create_text(x0 - 10, y + cell / 2, text=str(chess.square_rank(square) + 1), fill=MUTED, font=THEME["FONT_UI"])
                 if row == 7:
-                    self.canvas.create_text(x + cell - 4, y + cell - 3, anchor="se", text=chess.FILE_NAMES[chess.square_file(square)], fill=label_color, font=("Segoe UI", max(7, int(cell * .12)), "bold"))
+                    self.canvas.create_text(x + cell / 2, y0 + 8 * cell + 10, text=chess.FILE_NAMES[chess.square_file(square)], fill=MUTED, font=THEME["FONT_UI"])
 
     def refresh(self):
-        result = outcome_text(self.board, self.human)
+        result = "You resigned." if getattr(self, "resigned", False) else outcome_text(self.board, self.human)
         self.evaluation.set(material_text(self.board, self.human))
         if self.model_state == "loading":
             self.status.set("Loading Fly model...")
             self.detail.set("Graph and checkpoint are loading in the background")
         elif result:
-            self.status.set("Game over: " + result)
+            if self.board.is_checkmate():
+                self.status.set("Checkmate – You lose!" if self.board.turn == self.human else "Checkmate – You win!")
+            else:
+                self.status.set("Game over: " + result)
             self.detail.set("Game over  |  Start a new game to play again")
         elif self.board.turn == self.human:
             self.status.set("Your turn" + ("  |  Check" if self.board.is_check() else ""))
             self.detail.set(("Baseline heuristic (no Fly model)  |  " if self.active_opponent == "Baseline heuristic" else "") +
                             "Select a piece, then choose a highlighted square")
         else:
-            self.status.set("Computer is thinking..." + ("  |  Check" if self.board.is_check() else ""))
+            opponent = "Fly" if self.active_opponent == "Fly model" else "Baseline"
+            self.status.set(opponent + " thinking…" + ("  |  Check" if self.board.is_check() else ""))
             self.detail.set("Fly model inference" if self.active_opponent == "Fly model" else "Baseline heuristic  |  no Fly model")
         self.draw()
+        self.refresh_history()
+        self.update_controls()
+        if result and hasattr(self, "result_recorded") and not self.result_recorded:
+            outcome = self.board.outcome(claim_draw=True)
+            score = 0.0 if self.resigned else (0.5 if outcome.winner is None else float(outcome.winner == self.human))
+            self._on_game_over(score)
+
+    def refresh_history(self):
+        if not hasattr(self, "history_text"):
+            return
+        history = san_history(self.board)
+        text = self.history_text
+        text.configure(state=tk.NORMAL)
+        text.delete("1.0", tk.END)
+        for index, (number, color, san) in enumerate(history):
+            if color == chess.WHITE:
+                text.insert(tk.END, f"{number:>3}.  ")
+            elif index == 0:
+                text.insert(tk.END, f"{number:>3}... ")
+            text.insert(tk.END, f"{san:<8}", ("latest",) if index == len(history) - 1 else ())
+            if color == chess.BLACK:
+                text.insert(tk.END, "\n")
+        text.configure(state=tk.DISABLED)
+        text.see(tk.END)
+        self.opening_label.configure(text="Opening: " + opening_name(self.board))
+        score = material_balance(self.board)
+        width = max(1, self.material_bar.winfo_width())
+        center = width / 2
+        extent = min(abs(score) / 10, 1) * center
+        self.material_bar.delete("all")
+        self.material_bar.create_rectangle(0, 4, width, 8, fill=THEME["BORDER"], outline="")
+        if score:
+            self.material_bar.create_rectangle(center - extent if score > 0 else center, 3,
+                                               center if score > 0 else center + extent, 9,
+                                               fill=THEME["ACCENT_GOLD"] if score > 0 else MUTED, outline="")
+        self.material_label.configure(text="±0" if score == 0 else f"{score:+g}")
+
+    def _on_game_over(self, result):
+        """Record each completed game once; baseline games never alter Fly ratings."""
+        if self.result_recorded:
+            return
+        self.result_recorded = True
+        title = "You Win! 🏆" if result == 1 else "Draw" if result == .5 else "Fly Wins 🧠"
+        old_player, old_fly = self.player_elo, self.fly_elo
+        new_player, new_fly = old_player, old_fly
+        reason = None
+        if self.active_opponent != "Fly model":
+            title = "Baseline game over"
+            reason = "Baseline game: Fly ratings unchanged."
+        elif self.rating_error:
+            reason = "Rating file could not be read; no ratings were saved: " + self.rating_error
+        else:
+            new_player, new_fly = elo.update(old_player, old_fly, result)
+            history = (self.elo_history + [old_player, new_player] if not self.elo_history
+                       else self.elo_history + [new_player])[-20:]
+            try:
+                elo.save(new_player, new_fly, PROJECT_ROOT / "data" / "elo.json", history=history)
+            except (OSError, ValueError) as exc:
+                reason = "Could not save ratings; values unchanged: " + str(exc)
+                new_player, new_fly = old_player, old_fly
+            else:
+                self.player_elo, self.fly_elo, self.elo_history = new_player, new_fly, history
+        self.player_elo_label.configure(text=f"Local rating: {self.player_elo}*")
+        self.fly_elo_label.configure(text=f"Local rating: {self.fly_elo}*")
+        window = tk.Toplevel(self.root)
+        window.title("Game Over")
+        window.configure(bg=PANEL, padx=20, pady=14)
+        tk.Label(window, text=title, font=THEME["FONT_HEADER"], fg=TEXT, bg=PANEL).pack()
+        tk.Label(window, text="Local game ratings only — Fly strength is unvalidated",
+                 fg=MUTED, bg=PANEL, font=THEME["FONT_UI"]).pack()
+        for label, old, new, color in (("Your", old_player, new_player, THEME["ACCENT_GOLD"]),
+                                       ("Fly", old_fly, new_fly, MUTED)):
+            tk.Label(window, text=f"{label} local rating: {old} → {new} ({new-old:+g})",
+                     fg=color, bg=PANEL, font=THEME["FONT_UI"]).pack()
+        if reason:
+            tk.Label(window, text=reason, fg=THEME["ACCENT_RED"], bg=PANEL, wraplength=450).pack()
+        try:
+            from matplotlib.figure import Figure
+            from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+            figure = Figure(figsize=(2, .8), dpi=100, facecolor=PANEL)
+            axes = figure.add_subplot(111, facecolor=PANEL)
+            axes.plot(self.elo_history[-20:], color=THEME["ACCENT_GOLD"])
+            axes.tick_params(colors=MUTED, labelsize=6)
+            figure.tight_layout(pad=.3)
+            FigureCanvasTkAgg(figure, master=window).get_tk_widget().pack()
+        except ImportError:
+            tk.Label(window, text="History chart unavailable: install matplotlib", fg=MUTED, bg=PANEL).pack()
+        buttons = tk.Frame(window, bg=PANEL)
+        buttons.pack()
+        def again():
+            window.destroy()
+            self.new_game()
+        styled_button(buttons, "Play Again", again).pack(side="left")
+        styled_button(buttons, "Close", window.destroy, "muted").pack(side="left")
+        window.update_idletasks()
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - window.winfo_reqwidth()) // 2
+        y = self.root.winfo_rooty() + (self.root.winfo_height() - window.winfo_reqheight()) // 2
+        window.geometry(f"+{max(0, x)}+{max(0, y)}")
+
+    def update_controls(self):
+        if not hasattr(self, "undo_button"):
+            return
+        finished = getattr(self, "resigned", False) or self.board.is_game_over(claim_draw=True)
+        human_turn = self.board.turn == self.human
+        stopped = self.model_state == "stopped"
+        can_undo = not finished and ((human_turn and len(self.board.move_stack) >= 2) or (stopped and bool(self.board.move_stack)))
+        self.undo_button.configure(state="normal" if can_undo else "disabled")
+        self.resign_button.configure(state="normal" if human_turn and not finished and self.model_state == "ready" else "disabled")
+        self.stop_button.configure(state="normal" if not human_turn and not finished and self.model_state in ("ready", "thinking") else "disabled")
+        self.you_indicator.configure(bg=ACCENT if human_turn and not finished else PANEL)
+        self.fly_indicator.configure(bg=ACCENT if not human_turn and not finished else PANEL)
+        captures = captured_pieces(self.board)
+        values = {chess.Piece(piece, color).unicode_symbol(): VALUES[piece]
+                  for color in chess.COLORS for piece in chess.PIECE_TYPES}
+        you = sum(values[symbol] for symbol in captures[self.human]) / 100
+        fly = sum(values[symbol] for symbol in captures[not self.human]) / 100
+        self.you_material.configure(text=f"Captured: {you:g}")
+        self.fly_material.configure(text=f"Captured: {fly:g}")
+        pieces = len(self.board.piece_map())
+        phase = "Opening" if self.board.fullmove_number <= 10 and pieces >= 24 else "Endgame" if pieces <= 12 else "Middlegame"
+        self.phase_label.configure(text=f"Move {self.board.fullmove_number} · {phase}")
+        self.turn_dot.delete("all")
+        self.turn_dot.create_oval(3, 3, 13, 13, fill=ACCENT if human_turn else THEME["ACCENT_GOLD"], outline="")
+
+    def flip(self):
+        self.orientation = not getattr(self, "orientation", self.human)
+        self.draw()
+
+    def undo(self):
+        if (getattr(self, "result_recorded", False) or not self.board.move_stack or (self.board.turn == self.human and len(self.board.move_stack) < 2)
+                or (self.board.turn != self.human and self.model_state != "stopped")):
+            return
+        count = 1 if self.board.turn != self.human else min(2, len(self.board.move_stack))
+        self.ai_cancel.set()
+        self.generation += 1
+        self.pause_replay()
+        for _ in range(count):
+            self.board.pop()
+        self.resigned = False
+        self.selected = None
+        self.network = None
+        self.draw_network()
+        self.model_state = "ready"
+        self.ai_cancel = threading.Event()
+        self.refresh()
+
+    def resign(self):
+        if self.board.turn != self.human or self.model_state != "ready" or self.board.is_game_over(claim_draw=True):
+            return
+        if messagebox.askyesno("Resign?", "Concede this game?"):
+            self.ai_cancel.set()
+            self.generation += 1
+            self.resigned = True
+            self.selected = None
+            self.refresh()
+
+    def stop_ai(self):
+        if self.board.turn == self.human or self.model_state not in ("ready", "thinking"):
+            return
+        self.ai_cancel.set()
+        self.generation += 1
+        if self.pending is not None:
+            self.root.after_cancel(self.pending)
+            self.pending = None
+        self.model_state = "stopped"
+        self.status.set("Computer stopped")
+        self.detail.set("Undo your last move or start a new game to continue.")
+        self.update_controls()
 
     def click(self, event):
-        if self.model_state != "ready" or self.promotion_window is not None or outcome_text(self.board) or self.board.turn != self.human:
+        if self.model_state != "ready" or getattr(self, "resigned", False) or self.promotion_window is not None or outcome_text(self.board) or self.board.turn != self.human:
             return
         x, y, cell = self.geometry()
         if not (x <= event.x < x + 8 * cell and y <= event.y < y + 8 * cell):
             return
-        square = square_at(int((event.x - x) / cell), int((event.y - y) / cell), self.human)
+        square = square_at(int((event.x - x) / cell), int((event.y - y) / cell), getattr(self, "orientation", self.human))
         candidates = [m for m in self.board.legal_moves if m.from_square == self.selected and m.to_square == square]
         if candidates:
             if candidates[0].promotion:
@@ -617,7 +953,7 @@ class ChessApp:
         self.schedule_computer()
 
     def schedule_computer(self):
-        if not outcome_text(self.board) and self.board.turn != self.human:
+        if not getattr(self, "resigned", False) and not outcome_text(self.board) and self.board.turn != self.human:
             self.pending = self.root.after(self.delay.get(), self.computer_turn)
 
     def computer_turn(self):
@@ -631,9 +967,12 @@ class ChessApp:
         else:
             self.model_state = "thinking"
             board, backend, generation = self.board.copy(), self.backend, self.generation
+            cancel = getattr(self, "ai_cancel", None) or threading.Event()
             def infer():
                 try:
                     def on_step(step, values):
+                        if cancel.is_set():
+                            raise RuntimeError("Inference canceled")
                         self.results.put((generation, "step", (board.fen(), step, values,
                                           backend.neuron_ids, backend.edges, backend.node_roles)))
                     result = backend.infer(board, on_step=on_step)

@@ -13,8 +13,8 @@ class EstimateTests(unittest.TestCase):
     def test_balanced_paired_score(self):
         games = []
         for pair in range(12):
-            games.extend([{"pair": pair, "fly": "white", "result": "1-0" if pair % 2 == 0 else "0-1"},
-                          {"pair": pair, "fly": "black", "result": "0-1" if pair % 2 == 0 else "1-0"}])
+            games.extend([{"pair": pair, "opening_id": str(pair), "fly": "white", "result": "1-0" if pair % 2 == 0 else "0-1"},
+                          {"pair": pair, "opening_id": str(pair), "fly": "black", "result": "0-1" if pair % 2 == 0 else "1-0"}])
         result = estimate_strength(games, 1500)
         self.assertEqual(result["estimate"], 1500)
         self.assertLess(result["lower_95"], 1500)
@@ -23,4 +23,9 @@ class EstimateTests(unittest.TestCase):
     def test_extreme_score_not_precise(self):
         games = [{"pair": pair, "fly": color, "result": result}
                  for pair in range(10) for color, result in (("white", "1-0"), ("black", "0-1"))]
+        self.assertIn("insufficient evidence", estimate_strength(games, 1500)["status"])
+
+    def test_repeated_opening_never_generates_rating(self):
+        games = [{"pair": pair, "opening_id": "startpos", "fly": color, "result": "1-0"}
+                 for pair in range(12) for color in ("white", "black")]
         self.assertIn("insufficient evidence", estimate_strength(games, 1500)["status"])

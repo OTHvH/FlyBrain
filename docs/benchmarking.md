@@ -22,9 +22,10 @@ an interrupted run, and JSON is written only at the end.
 Games use the same starting position with colors reversed. A two-game smoke
 run only verifies the pipeline. For example, an **illustrative** one-pair
 report with one win and one loss has score 1/2 and reports insufficient
-evidence. With `--elo` and at least 10 complete, nondegenerate pairs, the code
-can compute a 95% paired-bootstrap interval and logistic Elo conversion
-conditional on that reference and these settings. Even an **illustrative**
-estimate from repeated initial positions is not a calibrated human rating:
-openings are not independent, and extreme or identical pair outcomes are
-reported as insufficient. There is no supplied real benchmark result.
+evidence. The estimator requires at least 10 complete pairs with distinct,
+recorded openings and a requested reference Elo; repeated or unrecorded
+openings are insufficient. The current runner only uses the initial position,
+so it cannot produce an estimate. Even with suitable data, its paired-bootstrap
+interval and logistic conversion would be conditional on the reference and
+settings, not a calibrated human rating. There is no supplied real benchmark
+result.

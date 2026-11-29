@@ -10,7 +10,8 @@ from unittest.mock import Mock, patch
 import chess
 import numpy as np
 
-from flychess.gui.game import computer_move, material_text, outcome_text, square_at
+from flychess.gui.game import (captured_pieces, computer_move, material_balance, material_text,
+                              opening_name, outcome_text, san_history, square_at)
 from flychess.gui.__main__ import ChessApp, find_checkpoint
 from flychess.gui.network_view import draw_network, prepare_network
 from flychess.gui.theme import THEME, blend
@@ -25,7 +26,7 @@ class GuiGameTests(unittest.TestCase):
         app.board = chess.Board()
         app.human = chess.WHITE
         app.selected = None
-        self.assertEqual(app.geometry(), (100, 0, 75))
+        self.assertEqual(app.geometry(), (120, 20, 70))
         app.draw()
         self.assertEqual(app.canvas.create_rectangle.call_count, 64)
         glyph_calls = [call for call in app.canvas.create_text.call_args_list
@@ -33,7 +34,148 @@ class GuiGameTests(unittest.TestCase):
         self.assertTrue(any(call.kwargs["fill"] == THEME["TEXT_PRIMARY"] for call in glyph_calls))
         self.assertTrue(any(call.kwargs["fill"] == THEME["BG_BASE"] for call in glyph_calls))
         app.canvas.winfo_width.return_value = 400
-        self.assertEqual(app.geometry(), (0, 100, 50))
+        self.assertEqual(app.geometry(), (20, 120, 45))
+
+    def test_board_overlays_and_flipped_coordinates(self):
+        app = ChessApp.__new__(ChessApp)
+        app.canvas = Mock()
+        app.canvas.winfo_width.return_value = 440
+        app.canvas.winfo_height.return_value = 440
+        app.board = chess.Board()
+        app.board.push_uci("e2e4")
+        app.selected = chess.E7
+        app.human = chess.WHITE
+        app.draw()
+        overlays = [c for c in app.canvas.create_rectangle.call_args_list if c.kwargs.get("stipple") == "gray50"]
+        dots = [c for c in app.canvas.create_oval.call_args_list if c.kwargs.get("stipple") == "gray75"]
+        self.assertEqual(len(overlays), 2)
+        self.assertTrue(all(c.kwargs["fill"] == THEME["ACCENT_GOLD"] for c in overlays))
+        self.assertEqual(len(dots), 2)
+        self.assertAlmostEqual(dots[0].args[2] - dots[0].args[0], 15)
+        app.canvas.reset_mock()
+        app.selected = None
+        app.human = chess.BLACK
+        app.draw()
+        coords = [c.kwargs.get("text") for c in app.canvas.create_text.call_args_list]
+        self.assertLess(coords.index("1"), coords.index("8"))
+        self.assertLess(coords.index("h"), coords.index("a"))
+        self.assertFalse(app.canvas.create_oval.called)
+
+    def test_check_highlight_and_captured_pieces(self):
+        app = ChessApp.__new__(ChessApp)
+        app.canvas = Mock()
+        app.canvas.winfo_width.return_value = app.canvas.winfo_height.return_value = 440
+        app.board = chess.Board()
+        for move in ("f2f3", "e7e5", "g2g4", "d8h4"):
+            app.board.push_uci(move)
+        app.selected = None
+        app.human = chess.WHITE
+        app.draw()
+        self.assertEqual(len([c for c in app.canvas.create_rectangle.call_args_list
+                              if c.kwargs.get("outline") == THEME["ACCENT_RED"] and c.kwargs.get("width") == 3]), 1)
+        board = chess.Board()
+        for move in ("e2e4", "a7a6", "e4e5", "d7d5", "e5d6"):
+            board.push_uci(move)
+        self.assertEqual(captured_pieces(board)[chess.WHITE], ["♟"])
+        self.assertEqual(captured_pieces(board)[chess.BLACK], [])
+
+    def test_flip_does_not_change_side_or_position(self):
+        app = ChessApp.__new__(ChessApp)
+        app.board = chess.Board()
+        app.human = chess.WHITE
+        app.orientation = chess.WHITE
+        app.draw = Mock()
+        before = app.board.fen()
+        app.flip()
+        self.assertEqual(app.orientation, chess.BLACK)
+        self.assertEqual(app.human, chess.WHITE)
+        self.assertEqual(app.board.fen(), before)
+
+    def test_stop_invalidates_worker_and_undo_restores_human_turn(self):
+        app = ChessApp.__new__(ChessApp)
+        app.board = chess.Board()
+        app.board.push_uci("e2e4")
+        app.human = chess.WHITE
+        app.model_state = "thinking"
+        app.ai_cancel = threading.Event()
+        old_event = app.ai_cancel
+        app.generation = 4
+        app.pending = None
+        app.status, app.detail = Mock(), Mock()
+        app.update_controls = Mock()
+        app.pause_replay, app.draw_network, app.refresh = Mock(), Mock(), Mock()
+        app.stop_ai()
+        self.assertTrue(old_event.is_set())
+        self.assertEqual(app.generation, 5)
+        self.assertEqual(app.model_state, "stopped")
+        app.undo()
+        self.assertEqual(app.board.fen(), chess.Board().fen())
+        self.assertEqual(app.model_state, "ready")
+        self.assertEqual(app.generation, 6)
+
+    def test_stopped_worker_result_is_ignored(self):
+        app = ChessApp.__new__(ChessApp)
+        app.root = Mock()
+        app.results = queue.Queue()
+        app.board = chess.Board()
+        app.board.push_uci("e2e4")
+        app.human = chess.WHITE
+        app.model_state = "thinking"
+        app.ai_cancel = threading.Event()
+        app.generation = 10
+        app.pending = None
+        app.status, app.detail = Mock(), Mock()
+        app.update_controls, app.play = Mock(), Mock()
+        stale_generation = app.generation
+        fen = app.board.fen()
+        app.stop_ai()
+        app.results.put((stale_generation, "infer", (fen, SimpleNamespace(move=chess.Move.from_uci("e7e5")))))
+        app.results.put((stale_generation, "error", "canceled"))
+        app.poll_results()
+        app.play.assert_not_called()
+        self.assertEqual(app.model_state, "stopped")
+        self.assertEqual(app.board.fen(), fen)
+
+    def test_resignation_requires_confirmation(self):
+        app = ChessApp.__new__(ChessApp)
+        app.board = chess.Board()
+        app.human = chess.WHITE
+        app.model_state = "ready"
+        app.ai_cancel = threading.Event()
+        app.generation = 0
+        app.refresh = Mock()
+        with patch("flychess.gui.__main__.messagebox.askyesno", return_value=True) as ask:
+            app.resign()
+        ask.assert_called_once_with("Resign?", "Concede this game?")
+        self.assertTrue(app.resigned)
+        self.assertTrue(app.ai_cancel.is_set())
+        app.refresh.assert_called_once()
+
+    def test_game_over_recorded_once_and_baseline_does_not_change_fly(self):
+        app = ChessApp.__new__(ChessApp)
+        app.result_recorded = False
+        app.player_elo, app.fly_elo, app.elo_history = 1200, 1150, []
+        app.rating_error = None
+        app.active_opponent = "Baseline heuristic"
+        app.root = Mock()
+        app.root.winfo_rootx.return_value = app.root.winfo_rooty.return_value = 0
+        app.root.winfo_width.return_value = app.root.winfo_height.return_value = 800
+        app.player_elo_label, app.fly_elo_label = Mock(), Mock()
+        with patch("flychess.gui.__main__.elo.save") as save, \
+             patch("flychess.gui.__main__.tk.Toplevel") as toplevel, \
+             patch("flychess.gui.__main__.tk.Label"), \
+             patch("flychess.gui.__main__.tk.Text"), \
+             patch("flychess.gui.__main__.tk.Frame"), \
+             patch("flychess.gui.__main__.tk.PanedWindow"), \
+             patch("flychess.gui.__main__.styled_button"), \
+             patch.dict("sys.modules", {"matplotlib": None}):
+            toplevel.return_value.winfo_reqwidth.return_value = 300
+            toplevel.return_value.winfo_reqheight.return_value = 200
+            app._on_game_over(1)
+            app._on_game_over(1)
+        save.assert_not_called()
+        self.assertEqual((app.player_elo, app.fly_elo), (1200, 1150))
+        self.assertTrue(app.result_recorded)
 
     def test_initialization_keeps_fly_selected_when_artifacts_missing(self):
         class Variable:
@@ -80,7 +222,7 @@ class GuiGameTests(unittest.TestCase):
         app.status, app.detail, app.evaluation = Mock(), Mock(), Mock()
         app.draw = Mock()
         app.refresh()
-        self.assertIn("Game over: You lose by checkmate", app.status.set.call_args.args[0])
+        self.assertEqual("Checkmate – You lose!", app.status.set.call_args.args[0])
         self.assertIn("material", app.evaluation.set.call_args.args[0])
         self.assertIn("not model output or Elo", app.evaluation.set.call_args.args[0])
 
@@ -96,6 +238,32 @@ class GuiGameTests(unittest.TestCase):
         self.assertEqual(app.activity, [-0.5, 1.0])
         app.set_activity("", [])
         self.assertEqual(app.activity_label, "No activity data available")
+
+    def test_policy_chart_uses_all_legal_logits_and_highlights_choice(self):
+        app = ChessApp.__new__(ChessApp)
+        app.policy_canvas = Mock()
+        app.chosen_label = Mock()
+        candidates = [("e4", 1000.0), ("d4", 1000.0), ("Nf3", 1000.0)]
+        app.draw_policy(candidates, "d4")
+        bars = app.policy_canvas.create_rectangle.call_args_list
+        self.assertEqual(len(bars), 3)
+        self.assertAlmostEqual(bars[0].args[2] - bars[0].args[0], 50)
+        self.assertEqual(bars[1].kwargs["fill"], THEME["ACCENT_GOLD"])
+        app.chosen_label.configure.assert_called_with(text="Chosen: d4")
+
+    def test_network_badges_describe_sampled_nodes_and_displayed_edges(self):
+        app = ChessApp.__new__(ChessApp)
+        app.network_canvas = Mock()
+        app.network_canvas.winfo_width.return_value = 400
+        app.network_canvas.winfo_height.return_value = 300
+        app.network_badges = [Mock() for _ in range(4)]
+        app.network_info = Mock()
+        app.network = (np.array([[0.2, -0.4]]), np.array([1, 2]),
+                       np.array([[0, 1]]), ["sensory", "descending"], 2)
+        app.network_timestep = 0
+        app.draw_network()
+        app.network_badges[3].configure.assert_called_with(text="± -0.1000 mean state")
+        app.network_info.configure.assert_called_with(text="Displayed edges: 1/1 · Step 1/1")
 
     def test_delay_is_used_for_computer_turn(self):
         app = ChessApp.__new__(ChessApp)
@@ -290,6 +458,29 @@ class GuiGameTests(unittest.TestCase):
         self.assertEqual(square_at(0, 0, chess.BLACK), chess.H1)
         self.assertEqual(square_at(7, 7, chess.BLACK), chess.A8)
         self.assertIsNone(square_at(8, 0, chess.WHITE))
+
+    def test_history_opening_and_material(self):
+        board = chess.Board()
+        for move in ("e2e4", "e7e5", "g1f3", "b8c6", "f1b5"):
+            board.push_uci(move)
+        before = board.fen()
+        self.assertEqual(opening_name(board), "Ruy López")
+        self.assertEqual([item[2] for item in san_history(board)], ["e4", "e5", "Nf3", "Nc6", "Bb5"])
+        self.assertEqual(board.fen(), before)
+        board.pop()
+        self.assertEqual(opening_name(board), "King's Pawn Game")
+        self.assertEqual(material_balance(chess.Board("4k3/8/8/8/8/8/Q7/4K3 w - - 0 1")), 9)
+
+    def test_history_highlights_last_move(self):
+        app = ChessApp.__new__(ChessApp)
+        app.board = chess.Board()
+        app.board.push_uci("e2e4")
+        app.history_text, app.opening_label, app.material_bar, app.material_label = Mock(), Mock(), Mock(), Mock()
+        app.material_bar.winfo_width.return_value = 160
+        app.refresh_history()
+        self.assertTrue(any(call.args == ("end", "e4      ", ("latest",))
+                            for call in app.history_text.insert.call_args_list))
+        app.material_label.configure.assert_called_with(text="±0")
 
     def test_computer_returns_legal_moves_without_mutating_board(self):
         for fen in (chess.STARTING_FEN, "4k3/P7/8/8/8/8/8/4K3 w - - 0 1",

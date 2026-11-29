@@ -1,11 +1,39 @@
 """Validation and schematic rendering of backend-provided network traces."""
 
 import numpy as np
+import tkinter as tk
 from .theme import THEME, blend
 
 
 MAX_NODES = 192
 MAX_EDGES = 384
+
+COLUMN_HELP = {
+    "sensory": "Board features entering the connectome",
+    "central": "Internal recurrent processing (fly brain neurons)",
+    "descending": "Descending states read by move policy and value output heads",
+}
+
+
+def bind_column_tooltips(canvas):
+    """Bind once; canvas items are recreated when the trace is redrawn."""
+    tooltip = [None]
+    def hide(_event=None):
+        if tooltip[0] is not None:
+            tooltip[0].destroy()
+            tooltip[0] = None
+    def show(event, role):
+        hide()
+        window = tk.Toplevel(canvas)
+        window.wm_overrideredirect(True)
+        window.wm_geometry(f"+{event.x_root + 12}+{event.y_root + 12}")
+        tk.Label(window, text=COLUMN_HELP[role], bg=THEME["BG_ELEVATED"],
+                 fg=THEME["TEXT_PRIMARY"], font=THEME["FONT_UI"], padx=6, pady=4).pack()
+        tooltip[0] = window
+    for role in COLUMN_HELP:
+        canvas.tag_bind("role_" + role, "<Enter>", lambda event, r=role: show(event, r))
+        canvas.tag_bind("role_" + role, "<Leave>", hide)
+    canvas.bind("<Destroy>", hide, add="+")
 
 
 def prepare_network(result):
@@ -63,7 +91,8 @@ def draw_network(canvas, network, timestep):
             positions[i] = (left + size * (0.29 + column * 0.20 + (lane - 1.5) * 0.035),
                             top + size * (0.27 + 0.49 * (row + 0.5) / rows))
         canvas.create_text(left + size * (0.29 + column * 0.20), top + size * 0.22,
-                           text=role.upper(), fill=THEME["TEXT_LABEL"], font=THEME["FONT_HEADER"])
+                           text=role.upper(), fill=THEME["TEXT_LABEL"], font=THEME["FONT_HEADER"],
+                           tags=("role_" + role,))
     for source, target in shown_edges:
         x1, y1 = positions[source]
         x2, y2 = positions[target]
