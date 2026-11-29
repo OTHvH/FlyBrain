@@ -36,29 +36,37 @@ class ConnectomeRNN(nn.Module):
     def __init__(
         self,
         graph: BrainGraph,
-        n_moves: int = 1968,
+        n_moves: int | None = None,
         n_timesteps: int = 8,
         device: str = "cpu",
     ):
         super().__init__()
+        if n_moves is None:
+            n_moves = MoveIndex().n_moves
         self.device_name = device
         self.T = n_timesteps
         N = graph.n_neurons
         n_s = len(graph.sensory_idx)
         n_d = len(graph.descending_idx)
+        if graph.W.shape != (N, N) or not n_s or not n_d:
+            raise ValueError("graph must be square and have sensory and descending neurons")
+        if n_timesteps <= 0:
+            raise ValueError("n_timesteps must be positive")
 
         # ── register frozen sparse topology ─────────────────────────
-        W = graph.W  # scipy CSR, values = sign × syn_count
+        W = graph.W.tocsr(copy=True)  # rows are presynaptic, columns postsynaptic
+        W.sum_duplicates()
+        W.eliminate_zeros()
         # Extract sign pattern (±1) and normalise weights → unit scale
-        data = W.data.astype(np.float32)
+        coo = W.tocoo()
+        data = coo.data.astype(np.float32)
         signs = np.sign(data)
         # normalize so each pre-neuron's total output is ~1
         row_sums = np.array(np.abs(W).sum(axis=1)).flatten() + 1e-6
-        norm_data = data / row_sums[W.tocoo().row]
+        norm_data = data / row_sums[coo.row]
 
-        coo = W.tocoo()
         indices = torch.tensor(
-            np.vstack([coo.row, coo.col]), dtype=torch.long
+            np.vstack([coo.col, coo.row]), dtype=torch.long
         )
         sign_vals = torch.tensor(signs, dtype=torch.float32)
         norm_vals = torch.tensor(np.abs(norm_data), dtype=torch.float32)
@@ -114,20 +122,20 @@ class ConnectomeRNN(nn.Module):
     def forward(
         self,
         board_feat: torch.Tensor,   # (B, 780)
+        *, trace_callback=None,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """
         Returns:
           policy_logits : (B, n_moves)
           value_logits  : (B, 3)          [win, draw, loss]
+        If provided, trace_callback receives each post-update state (B, N).
         """
         B = board_feat.size(0)
-        device = board_feat.device
-
         # Encode board → currents on sensory neurons
         sensory_input = self.encoder(board_feat)  # (B, n_s)
 
         # Build full input current vector (B, N) — zero everywhere except sensory
-        x = torch.zeros(B, self.N, device=device)
+        x = board_feat.new_zeros(B, self.N)
         x[:, self.sensory_idx] = sensory_input
 
         # Time constants
@@ -137,11 +145,13 @@ class ConnectomeRNN(nn.Module):
         W = self._build_W()
 
         # Recurrent dynamics
-        h = torch.zeros(B, self.N, device=device)
+        h = board_feat.new_zeros(B, self.N)
         for _ in range(self.T):
-            # Wh: (B, N) = h @ W^T  (each row is one sample)
-            Wh = torch.stack([torch.mv(W, h[i]) for i in range(B)], dim=0)
+            # W has postsynaptic rows, so its product propagates pre -> post.
+            Wh = torch.sparse.mm(W, h.T).T
             h = (1 - alpha) * h + alpha * torch.tanh(Wh + x + self.bias)
+            if trace_callback is not None:
+                trace_callback(h)
 
         # Readout from descending neurons
         h_out = h[:, self.descending_idx]   # (B, n_d)
@@ -156,8 +166,12 @@ class ConnectomeRNN(nn.Module):
         move_index: MoveIndex,
         board,                       # chess.Board  (for legal mask)
     ):
+        was_training = self.training
         self.eval()
-        with torch.no_grad():
-            policy, value = self(board_feat)
+        try:
+            with torch.no_grad():
+                policy, _ = self(board_feat)
+        finally:
+            self.train(was_training)
         logits = policy[0].cpu().numpy()
         return move_index.choose_move(board, logits)

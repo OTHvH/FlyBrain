@@ -1,0 +1,12 @@
+{
+  "source": "Lichess public user games API",
+  "request_url": "https://lichess.org/api/games/user/DrNykterstein?max=20&perfType=blitz%2Crapid%2Cclassical&rated=true&moves=true&tags=true&clocks=false&evals=false&ongoing=false",
+  "retrieved_utc": "2026-11-28T13:42:30.008839+00:00",
+  "sha256": "30c16451cd5456122920eff672ec6645fd87b93891de0dd993269bb0f9013e4f",
+  "bytes": 18486,
+  "games": 20,
+  "eligible_at_default_min_elo": 19,
+  "selection": "Most recent rated blitz, rapid or classical games for one user; not a random sample",
+  "license_note": "API export; consult Lichess terms. Database dump CC0 statement is separate.",
+  "documentation": "https://lichess.org/api#tag/Games/operation/apiGamesUser"
+}

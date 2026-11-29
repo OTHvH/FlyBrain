@@ -5,7 +5,7 @@ Encoding (same layout as mlabonne/chessfly and cesp99/fly-chess):
   12 planes × 64 squares  = 768  (one plane per piece type/colour)
    1 plane  × 4  castling = 4    (KQkq rights)
    1 plane  × 1  side     = 1    (1.0 if White to move)
-   7 values               = 7    (50-move clock, full move, en-passant file ×5)
+   7 values               = 7    (halfmove clock, full move, en-passant presence + file bits)
   ──────────────────────────────
   Total                   = 780
 
@@ -31,7 +31,7 @@ BOARD_FEATURES = 780
 def encode(board: chess.Board) -> np.ndarray:
     """
     Encode a chess.Board into a (780,) float32 vector.
-    Always from White's perspective — mirror if Black to move.
+    From the side-to-move perspective: mirror if Black to move.
     """
     if board.turn == chess.BLACK:
         board = board.mirror()
@@ -62,14 +62,19 @@ def encode(board: chess.Board) -> np.ndarray:
     feat[773] = board.halfmove_clock / 100.0
     feat[774] = board.fullmove_number / 200.0
 
-    # en-passant square encoded as one-hot over files 0-7 (773..780)
+    # Presence plus three binary file bits fits all eight files in four slots.
+    # Index 779 is reserved for future use.
     if board.ep_square is not None:
         ep_file = chess.square_file(board.ep_square)
-        feat[775 + ep_file] = 1.0
+        feat[775] = 1.0
+        for bit in range(3):
+            feat[776 + bit] = float((ep_file >> bit) & 1)
 
     return feat
 
 
 def batch_encode(boards: list) -> np.ndarray:
     """Encode a list of boards → (B, 780) float32 array."""
+    if not boards:
+        return np.empty((0, BOARD_FEATURES), dtype=np.float32)
     return np.stack([encode(b) for b in boards], axis=0)

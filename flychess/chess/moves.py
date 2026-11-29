@@ -1,20 +1,20 @@
 """
 Move index — maps all possible UCI moves to output indices.
 
-Chess has at most 1968 distinct from-square→to-square+promotion combinations.
-We build this index once and reuse it for the policy head.
+The index includes every distinct from/to pair and promotion candidates,
+including geometrically impossible moves. Its ordering is part of the policy
+head format; legality is enforced separately by legal_mask.
 
 Usage:
     from flychess.chess.moves import MoveIndex
     mi = MoveIndex()
     idx = mi.to_idx("e2e4")          # int
     move = mi.to_uci(idx)            # "e2e4"
-    legal = mi.legal_mask(board)     # (1968,) bool tensor — mask illegal moves
+    legal = mi.legal_mask(board)     # (mi.n_moves,) boolean array
 """
 
 import chess
 import numpy as np
-from functools import lru_cache
 
 _PROMOTIONS = [chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT]
 
@@ -51,7 +51,7 @@ class MoveIndex:
     def __init__(self):
         self._moves = _all_moves()
         self._uci_to_idx = {m: i for i, m in enumerate(self._moves)}
-        self.n_moves = len(self._moves)   # should be ≤1968
+        self.n_moves = len(self._moves)
 
     def to_idx(self, uci: str) -> int:
         return self._uci_to_idx[uci]
@@ -66,24 +66,29 @@ class MoveIndex:
         b = board.mirror() if mirror else board
         for move in b.legal_moves:
             uci = move.uci()
-            if uci in self._uci_to_idx:
-                mask[self._uci_to_idx[uci]] = True
+            mask[self._uci_to_idx[uci]] = True
         return mask
 
     def choose_move(
         self,
         board: chess.Board,
         logits: np.ndarray,
-    ) -> chess.Move:
+    ) -> chess.Move | None:
         """
         Pick the best legal move from a logits array (n_moves,).
         Handles Black-to-move by mirroring.
         """
+        logits = np.asarray(logits)
+        if logits.shape != (self.n_moves,):
+            raise ValueError(f"expected logits shape ({self.n_moves},), got {logits.shape}")
         mask = self.legal_mask(board)
         if not mask.any():
             return None  # no legal moves (checkmate/stalemate)
-        masked = np.where(mask, logits, -1e9)
-        best_idx = int(np.argmax(masked))
+        legal_indices = np.flatnonzero(mask)
+        legal_logits = logits[legal_indices]
+        if np.isnan(legal_logits).any():
+            raise ValueError("legal move logits must not contain NaN")
+        best_idx = int(legal_indices[np.argmax(legal_logits)])
         uci = self.to_uci(best_idx)
 
         # un-mirror if needed

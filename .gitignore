@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+checkpoints/
+data/*.csv
+data/*.feather
+data/*.pgn
+data/brain/*.npz

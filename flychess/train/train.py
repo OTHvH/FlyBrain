@@ -17,19 +17,19 @@ What it learns:
 from __future__ import annotations
 
 import argparse
+from collections import deque
 import pathlib
 import sys
 import time
 import chess
 import chess.pgn
-import io
 import numpy as np
 import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, IterableDataset
 
 # Allow running as script
-sys.path.insert(0, str(pathlib.Path(__file__).parents[3]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 
 from flychess.connectome.graph import BrainGraph
 from flychess.model.brain import ConnectomeRNN
@@ -47,8 +47,10 @@ class PGNDataset(IterableDataset):
         pgn_path: str,
         move_index: MoveIndex,
         min_elo: int = 1500,
-        max_positions: int = 1_000_000,
+        max_positions: int | None = None,
     ):
+        if max_positions is not None and max_positions <= 0:
+            raise ValueError("max_positions must be positive or None")
         self.pgn_path   = pgn_path
         self.mi         = move_index
         self.min_elo    = min_elo
@@ -56,11 +58,13 @@ class PGNDataset(IterableDataset):
 
     def __iter__(self):
         count = 0
-        with open(self.pgn_path, "r", errors="replace") as f:
-            while count < self.max_positions:
+        with open(self.pgn_path, "r", encoding="utf-8-sig", errors="replace") as f:
+            while True:
                 game = chess.pgn.read_game(f)
                 if game is None:
                     break
+                if game.errors:
+                    continue
 
                 # Filter by ELO if present
                 try:
@@ -85,7 +89,6 @@ class PGNDataset(IterableDataset):
                 for move in game.mainline_moves():
                     uci = move.uci()
                     # Mirror so we always encode from current player's view
-                    b_enc = board.mirror() if board.turn == chess.BLACK else board
                     mirror_uci = chess.Move(
                         chess.square_mirror(move.from_square),
                         chess.square_mirror(move.to_square),
@@ -99,6 +102,8 @@ class PGNDataset(IterableDataset):
                         val_label = (2 - result_idx) if board.turn == chess.BLACK else result_idx
                         yield feat, move_label, val_label
                         count += 1
+                        if self.max_positions is not None and count >= self.max_positions:
+                            return
 
                     board.push(move)
 
@@ -106,9 +111,12 @@ class PGNDataset(IterableDataset):
 # ── training ─────────────────────────────────────────────────────────────
 
 def train(args):
+    if min(args.steps, args.batch_size, args.timesteps, args.log_every, args.save_every) <= 0:
+        raise ValueError("steps, batch size, timesteps, log interval and save interval must be positive")
+    if args.max_positions is not None and args.max_positions <= 0:
+        raise ValueError("max_positions must be positive or None")
     device = (
         "cuda" if torch.cuda.is_available()
-        else "mps"  if torch.backends.mps.is_available()
         else "cpu"
     )
     print(f"Device: {device}")
@@ -130,7 +138,7 @@ def train(args):
 
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
 
-    dataset = PGNDataset(args.pgn, mi, min_elo=args.min_elo)
+    dataset = PGNDataset(args.pgn, mi, min_elo=args.min_elo, max_positions=args.max_positions)
     loader  = DataLoader(dataset, batch_size=args.batch_size, num_workers=0)
 
     ckpt_dir = pathlib.Path("checkpoints")
@@ -138,11 +146,20 @@ def train(args):
 
     step = 0
     t0   = time.time()
-    policy_losses = []
-    value_losses  = []
+    policy_losses = deque(maxlen=max(args.log_every, 100))
+    value_losses  = deque(maxlen=args.log_every)
 
     model.train()
-    for feats, move_labels, val_labels in loader:
+    def batches():
+        while True:
+            found = False
+            for batch in loader:
+                found = True
+                yield batch
+            if not found:
+                raise ValueError("PGN contains no eligible training positions")
+
+    for feats, move_labels, val_labels in batches():
         feats       = feats.to(device)
         move_labels = move_labels.to(device)
         val_labels  = val_labels.to(device)
@@ -164,8 +181,8 @@ def train(args):
 
         if step % args.log_every == 0:
             elapsed = time.time() - t0
-            avg_p   = np.mean(policy_losses[-args.log_every:])
-            avg_v   = np.mean(value_losses[-args.log_every:])
+            avg_p   = np.mean(list(policy_losses)[-args.log_every:])
+            avg_v   = np.mean(value_losses)
             print(
                 f"step {step:7d}  "
                 f"policy_loss={avg_p:.4f}  "
@@ -173,18 +190,18 @@ def train(args):
                 f"time={elapsed:.0f}s"
             )
 
-        if step % args.save_every == 0:
+        if step % args.save_every == 0 or step == args.steps:
             ckpt = ckpt_dir / f"fly-chess-step{step}.pt"
             torch.save(
                 {
                     "step":        step,
                     "model":       model.state_dict(),
                     "optimizer":   opt.state_dict(),
-                    "policy_loss": float(np.mean(policy_losses[-100:])),
+                    "policy_loss": float(np.mean(list(policy_losses)[-100:])),
                 },
                 ckpt,
             )
-            print(f"  ✓ checkpoint saved → {ckpt}")
+            print(f"  checkpoint saved: {ckpt}")
 
         if step >= args.steps:
             break
@@ -192,14 +209,20 @@ def train(args):
     print(f"\nTraining done. {step} steps in {time.time()-t0:.0f}s")
 
 
-if __name__ == "__main__":
+def make_parser():
     p = argparse.ArgumentParser()
     p.add_argument("--pgn",        required=True,  help="Path to .pgn file")
     p.add_argument("--steps",      type=int, default=200_000)
-    p.add_argument("--batch-size", type=int, default=512)
+    p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--lr",         type=float, default=3e-4)
     p.add_argument("--timesteps",  type=int, default=8)
     p.add_argument("--min-elo",    type=int, default=1500)
+    p.add_argument("--max-positions", type=int, default=None,
+                   help="Maximum eligible positions per pass (default: unlimited)")
     p.add_argument("--log-every",  type=int, default=500)
     p.add_argument("--save-every", type=int, default=5000)
-    train(p.parse_args())
+    return p
+
+
+if __name__ == "__main__":
+    train(make_parser().parse_args())

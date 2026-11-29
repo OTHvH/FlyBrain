@@ -1,0 +1,13 @@
+{
+  "source": "https://database.lichess.org/standard/lichess_db_standard_rated_2024-01.pgn.zst",
+  "retrieved_utc": "2026-11-28T16:00:30.371298+00:00",
+  "target_bytes": 2000000000,
+  "bytes": 2000000315,
+  "games": 862550,
+  "skipped_unfinished": 5,
+  "sha256": "42719848cfba2e65c445d4e7d5b1ff655ad286f957146e34fbb5537b1e54d0f6",
+  "selection": "Sequential prefix of monthly rated standard games, not a random sample",
+  "validation": "PGN framing and matching completed result markers; moves not checked for legality",
+  "license": "CC0",
+  "documentation": "https://database.lichess.org/"
+}

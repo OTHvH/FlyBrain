@@ -21,9 +21,8 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 from dataclasses import dataclass, field
-from typing import Optional
 
-DATA_DIR  = pathlib.Path(__file__).parents[3] / "data"
+DATA_DIR  = pathlib.Path(__file__).resolve().parents[2] / "data"
 BRAIN_DIR = DATA_DIR / "brain"
 
 
@@ -55,10 +54,13 @@ class BrainGraph:
         print("Building BrainGraph …")
 
         # 1. Load neurons
-        neurons = pd.read_csv(data_dir / "neurons_export.csv", low_memory=False)
+        neurons = pd.read_csv(data_dir / "neurons_export.csv", low_memory=False,
+                              dtype={"root_id": "UInt64"})
         # Expected columns: root_id, cell_type, super_class, side
         neurons = neurons.dropna(subset=["root_id"]).reset_index(drop=True)
-        neurons["root_id"] = neurons["root_id"].astype(np.int64)
+        neurons["root_id"] = neurons["root_id"].astype(np.uint64)
+        if neurons["root_id"].duplicated().any():
+            raise ValueError("Duplicate neuron root_id")
 
         n_neurons = len(neurons)
         root_to_idx = {rid: i for i, rid in enumerate(neurons["root_id"])}
@@ -67,19 +69,25 @@ class BrainGraph:
         # 2. Neurotransmitter signs  (+1 / -1 / 0)
         nt = pd.read_feather(data_dir / "neurotransmitter_predictions.feather")
         # Expected columns: root_id, top_nt   (top_nt is e.g. "ACh", "GABA", …)
-        nt["root_id"] = nt["root_id"].astype(np.int64)
-        nt_col = "top_nt" if "top_nt" in nt.columns else nt.columns[1]
+        nt = nt.dropna(subset=["root_id"]).copy()
+        nt["root_id"] = nt["root_id"].astype(np.uint64)
+        if nt["root_id"].duplicated().any():
+            raise ValueError("Duplicate neurotransmitter root_id")
+        nt_col = "top_nt"
         nt["sign"] = nt[nt_col].str.lower().map(
             lambda x: 1 if x in _EXCITATORY else (-1 if x in _INHIBITORY else 0)
         ).fillna(0).astype(np.int8)
         sign_map = dict(zip(nt["root_id"], nt["sign"]))
 
         # 3. Load connections
-        conns = pd.read_csv(data_dir / "connections_export.csv", low_memory=False)
+        conns = pd.read_csv(data_dir / "connections_export.csv", low_memory=False,
+                            dtype={"pre_root_id": "UInt64", "post_root_id": "UInt64"})
         # Expected columns: pre_root_id, post_root_id, syn_count  (+ neuropil)
         conns = conns.dropna(subset=["pre_root_id", "post_root_id"]).copy()
-        conns["pre_root_id"]  = conns["pre_root_id"].astype(np.int64)
-        conns["post_root_id"] = conns["post_root_id"].astype(np.int64)
+        conns["pre_root_id"]  = conns["pre_root_id"].astype(np.uint64)
+        conns["post_root_id"] = conns["post_root_id"].astype(np.uint64)
+        if conns["syn_count"].isna().any() or (conns["syn_count"] < 0).any():
+            raise ValueError("syn_count must contain nonnegative values")
 
         # Keep only connections between known neurons
         mask = conns["pre_root_id"].isin(root_to_idx) & \
@@ -119,7 +127,7 @@ class BrainGraph:
             central_idx=central_idx,
             root_to_idx=root_to_idx,
         )
-        graph.save()
+        graph.save(data_dir / "brain")
         return graph
 
     # ── persistence ─────────────────────────────────────────────────────
@@ -127,15 +135,22 @@ class BrainGraph:
     def save(self, brain_dir: pathlib.Path = BRAIN_DIR) -> None:
         brain_dir.mkdir(parents=True, exist_ok=True)
         path = brain_dir / "full.npz"
+        root_ids = np.empty(self.n_neurons, dtype=np.uint64)
+        indices = np.asarray(list(self.root_to_idx.values()))
+        if len(indices) != self.n_neurons or not np.array_equal(
+            np.sort(indices), np.arange(self.n_neurons)
+        ):
+            raise ValueError("root_to_idx must map each neuron to a unique matrix index")
+        root_ids[indices] = list(self.root_to_idx.keys())
         sp.save_npz(str(path), self.W)
         np.savez(
             brain_dir / "meta.npz",
             sensory_idx=self.sensory_idx,
             descending_idx=self.descending_idx,
             central_idx=self.central_idx,
-            root_ids=np.array(list(self.root_to_idx.keys()), dtype=np.int64),
+            root_ids=root_ids,
         )
-        print(f"  saved → {path}")
+        print(f"  saved to {path}")
 
     @classmethod
     def load(cls, brain_dir: pathlib.Path = BRAIN_DIR) -> "BrainGraph":

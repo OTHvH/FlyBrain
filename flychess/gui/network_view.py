@@ -1,0 +1,90 @@
+"""Validation and schematic rendering of backend-provided network traces."""
+
+import numpy as np
+
+
+MAX_NODES = 192
+MAX_EDGES = 384
+
+
+def prepare_network(result):
+    """Validate a trace and select an induced subgraph in backend order."""
+    trace = np.asarray(result.trace, dtype=float)
+    nodes = np.asarray(getattr(result, "neuron_ids", ()) or result.node_indices)
+    edges = np.asarray(result.edges)
+    roles = list(result.node_roles)
+    if trace.ndim != 2 or not trace.shape[0] or not trace.shape[1] or not np.isfinite(trace).all():
+        raise ValueError("Network trace must be a nonempty finite T x N array")
+    n = trace.shape[1]
+    if (nodes.ndim != 1 or len(nodes) != n or nodes.dtype.kind not in "iu"
+            or np.any(nodes < 0) or len(np.unique(nodes)) != n or len(roles) != n
+            or any(not isinstance(role, str) or not role.strip() for role in roles)):
+        raise ValueError("Network nodes and roles must match trace columns")
+    if edges.size == 0:
+        edges = np.empty((0, 2), dtype=int)
+    if (edges.ndim != 2 or edges.shape[1] != 2 or edges.dtype.kind not in "iu"
+            or np.any(edges < 0) or np.any(edges >= n)):
+        raise ValueError("Network edges must contain pairs of selected-node indexes")
+    count = min(n, MAX_NODES)
+    return trace[:, :count].copy(), nodes[:count].copy(), edges[(edges < count).all(axis=1)].copy(), roles[:count], n
+
+
+def draw_network(canvas, network, timestep):
+    canvas.delete("all")
+    width, height = canvas.winfo_width(), canvas.winfo_height()
+    # Role-based coordinates are schematic; no anatomical geometry is inferred.
+    size = max(1, min(width - 16, height - 70))
+    left, top = (width - size) / 2, 32 + max(0, height - 70 - size) / 2
+    if network is None:
+        canvas.unbind("<Motion>")
+        canvas.create_text(width / 2, height / 2, anchor="center", text="No network loaded\nSet up Fly to view activity",
+                            fill="#aab8b4", width=max(1, width - 16))
+        return
+    trace, nodes, edges, roles, total = network
+    scale = float(np.max(np.abs(trace))) or 1.0
+    shown_edges = edges[:MAX_EDGES]
+    canvas.create_text(8, 5, anchor="nw", fill="#94c5ce", font=("Segoe UI", 9),
+                       text=(f"Connectivity layout, not anatomy | timestep {timestep + 1}/{len(trace)} | "
+                             f"{len(nodes)}/{total} nodes | {len(shown_edges)}/{len(edges)} edges | state +/-{scale:.3g}\n"
+                              "Edges: static connectivity, not measured flow | Nodes: signed state"),
+                       width=max(1, width - 16))
+    # Role columns are conceptual, not anatomical; unknown roles remain central.
+    columns = {"sensory": [], "central": [], "descending": []}
+    for i, role in enumerate(roles):
+        columns[role if role in columns else "central"].append(i)
+    positions = [None] * len(nodes)
+    for column, (role, indices) in enumerate(columns.items()):
+        for rank, i in enumerate(indices):
+            # Four lanes preserve separation as the number of traced nodes grows.
+            lane = rank % 4
+            row = rank // 4
+            rows = (len(indices) + 3) // 4
+            positions[i] = (left + size * (0.29 + column * 0.20 + (lane - 1.5) * 0.035),
+                            top + size * (0.27 + 0.49 * (row + 0.5) / rows))
+        canvas.create_text(left + size * (0.29 + column * 0.20), top + size * 0.22,
+                           text=role.upper(), fill="#75bdc9", font=("Segoe UI", 7, "bold"))
+    for source, target in shown_edges:
+        x1, y1 = positions[source]
+        x2, y2 = positions[target]
+        color = "#31505d"
+        if source == target:
+            canvas.create_oval(x1 - 5, y1 - 8, x1 + 5, y1 + 2, outline=color, width=1)
+        else:
+            canvas.create_line(x1, y1, x2, y2, fill=color, width=1, arrow="last", arrowshape=(5, 6, 2))
+    for i, (x, y) in enumerate(positions):
+        value = trace[timestep, i] / scale
+        intensity = int(90 + 165 * abs(value))
+        color = f"#{intensity:02x}b45c" if value >= 0 else f"#58a9{intensity:02x}"
+        radius = max(1.5, min(3.0, size * 0.008))
+        canvas.create_oval(x - radius, y - radius, x + radius, y + radius, fill=color, outline="#c4f4f2", tags=(f"node{i}",))
+    # IDs and roles remain available on hover rather than inventing meaning for colors.
+    def show(event):
+        nearest = min(range(len(nodes)), key=lambda i: (positions[i][0] - event.x) ** 2 + (positions[i][1] - event.y) ** 2)
+        x, y = positions[nearest]
+        if (x - event.x) ** 2 + (y - event.y) ** 2 <= max(4, radius + 2) ** 2:
+            canvas.delete("node_info")
+            canvas.create_text(8, height - 4, anchor="sw", fill="#edf1eb", tags="node_info",
+                               text=f"Node {nodes[nearest]} | {roles[nearest]} | state {trace[timestep, nearest]:.4g}")
+        else:
+            canvas.delete("node_info")
+    canvas.bind("<Motion>", show)

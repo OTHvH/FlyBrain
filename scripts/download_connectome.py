@@ -9,13 +9,12 @@ Files saved to data/:
   neurotransmitter_predictions.feather ~16  MB  (ACh=exc, GABA/Glu=inh)
 """
 
-import sys
 import pathlib
+import tempfile
 import requests
 from tqdm import tqdm
 
 DATA_DIR = pathlib.Path(__file__).parent.parent / "data"
-DATA_DIR.mkdir(exist_ok=True)
 
 BASE = "https://storage.googleapis.com/flywire-data/codex/data/fafb/783"
 
@@ -34,18 +33,26 @@ def download(filename: str) -> None:
 
     url = f"{BASE}/{filename}"
     print(f"  downloading {filename} ...")
-    r = requests.get(url, stream=True, timeout=120)
-    r.raise_for_status()
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    temp = None
+    try:
+        with requests.get(url, stream=True, timeout=120) as r:
+            r.raise_for_status()
+            total = int(r.headers.get("content-length", 0))
+            with tempfile.NamedTemporaryFile(dir=DATA_DIR, delete=False) as fp:
+                temp = pathlib.Path(fp.name)
+                with tqdm(total=total, unit="B", unit_scale=True, desc=filename[:40]) as bar:
+                    for chunk in r.iter_content(chunk_size=1 << 16):
+                        fp.write(chunk)
+                        bar.update(len(chunk))
+            if total and not r.headers.get("content-encoding") and temp.stat().st_size != total:
+                raise IOError(f"Incomplete download: {filename}")
+            temp.replace(dest)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
-    total = int(r.headers.get("content-length", 0))
-    with open(dest, "wb") as fp, tqdm(
-        total=total, unit="B", unit_scale=True, desc=filename[:40]
-    ) as bar:
-        for chunk in r.iter_content(chunk_size=1 << 16):
-            fp.write(chunk)
-            bar.update(len(chunk))
-
-    print(f"  ✓ saved to {dest}")
+    print(f"  saved to {dest}")
 
 
 if __name__ == "__main__":
