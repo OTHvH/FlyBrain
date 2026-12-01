@@ -165,6 +165,8 @@ class GuiGameTests(unittest.TestCase):
 
     def test_game_over_recorded_once_and_baseline_does_not_change_fly(self):
         app = ChessApp.__new__(ChessApp)
+        app.board = chess.Board()
+        app.human = chess.WHITE
         app.result_recorded = False
         app.player_elo, app.fly_elo, app.elo_history = 1200, 1150, []
         app.rating_error = None
@@ -174,6 +176,7 @@ class GuiGameTests(unittest.TestCase):
         app.root.winfo_width.return_value = app.root.winfo_height.return_value = 800
         app.player_elo_label, app.fly_elo_label = Mock(), Mock()
         with patch("flychess.gui.__main__.elo.save") as save, \
+             patch("flychess.gui.__main__.match_history.append") as append, \
              patch("flychess.gui.__main__.tk.Toplevel") as toplevel, \
              patch("flychess.gui.__main__.tk.Label"), \
              patch("flychess.gui.__main__.tk.Text"), \
@@ -186,6 +189,10 @@ class GuiGameTests(unittest.TestCase):
             app._on_game_over(1)
             app._on_game_over(1)
         save.assert_not_called()
+        append.assert_called_once()
+        entry = append.call_args.args[0]
+        self.assertEqual((entry["player_elo_before"], entry["player_elo_after"]), (1200, 1200))
+        self.assertEqual((entry["fly_elo_before"], entry["fly_elo_after"]), (1150, 1150))
         self.assertEqual((app.player_elo, app.fly_elo), (1200, 1150))
         self.assertTrue(app.result_recorded)
 

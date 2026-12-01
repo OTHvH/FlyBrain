@@ -139,6 +139,23 @@ def outcome_text(board, human_color=None):
     return f"{winner} wins by {reason}."
 
 
+def result_how(board, resigned=False):
+    """Describe the termination used in a persisted match record."""
+    if board.is_checkmate():
+        return "checkmate"
+    if board.is_stalemate():
+        return "draw_stalemate"
+    if board.can_claim_fifty_moves():
+        return "draw_50move"
+    if board.is_repetition() or board.can_claim_threefold_repetition():
+        return "draw_repetition"
+    if board.is_insufficient_material():
+        return "draw_insufficient"
+    if resigned:
+        return "resign"
+    return "draw_agreed"
+
+
 def material_text(board, human_color):
     """Describe material balance, not a search evaluation or player rating."""
     balance = sum(value * (len(board.pieces(piece, human_color)) -

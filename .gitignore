@@ -10,3 +10,5 @@ data/flywire-v783/
 data/.flywire-stage-*/
 data/elo.json
 data/fly_elo_measured.json
+data/match_history.json
+data/match_history.tmp

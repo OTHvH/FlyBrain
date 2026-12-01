@@ -2,6 +2,7 @@
 
 import math
 import json
+import datetime
 import os
 import queue
 import re
@@ -14,10 +15,11 @@ from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 
 import chess
-from flychess import elo
+from flychess import elo, match_history
 
 from .game import (VALUES, captured_pieces, computer_move, material_balance,
-                   material_text, opening_name, outcome_text, san_history, square_at)
+                   material_text, opening_name, outcome_text, result_how, san_history, square_at)
+from .history_view import show_match_history
 from .network_view import MAX_EDGES, bind_column_tooltips, draw_network, prepare_network
 from .theme import THEME, blend, configure_ttk, section_label, styled_button
 
@@ -104,6 +106,7 @@ class ChessApp:
         self.orientation = chess.WHITE
         self.resigned = False
         self.result_recorded = False
+        self._current_opening = "—"
         self.rating_error = None
         try:
             ratings = elo.load_data(PROJECT_ROOT / "data" / "elo.json")
@@ -262,6 +265,7 @@ class ChessApp:
         self.resign_button.pack(side="left")
         self.stop_button = styled_button(controls, "◼ Stop AI", self.stop_ai, "muted")
         self.stop_button.pack(side="left")
+        styled_button(controls, "📋 History", self.show_history, "muted").pack(side="left")
         self.you_bar = tk.Frame(board_panel, bg=PANEL)
         self.you_bar.pack(side="bottom", fill="x")
         self.you_indicator = tk.Frame(self.you_bar, bg=PANEL, width=2)
@@ -318,6 +322,9 @@ class ChessApp:
         except (OSError, ValueError):
             self.fly_reference_elo, self.fly_elo_measured, self.fly_elo_is_estimate = elo.DEFAULT_FLY_ELO, False, False
         self.fly_elo_label.configure(text=self.fly_reference_text())
+
+    def show_history(self):
+        show_match_history(self.root, PROJECT_ROOT / "data" / "fly_elo_measured.json")
 
     def show_setup(self):
         from flychess.diagnose import diagnose
@@ -516,6 +523,7 @@ class ChessApp:
         self.resigned = False
         self.result_recorded = False
         self.board.reset()
+        self._current_opening = "—"
         self.generation += 1
         self.active_opponent = mode
         self.backend = None
@@ -792,6 +800,7 @@ class ChessApp:
             self._on_game_over(score)
 
     def refresh_history(self):
+        self._current_opening = opening_name(self.board)
         if not hasattr(self, "history_text"):
             return
         history = san_history(self.board)
@@ -808,7 +817,7 @@ class ChessApp:
                 text.insert(tk.END, "\n")
         text.configure(state=tk.DISABLED)
         text.see(tk.END)
-        self.opening_label.configure(text="Opening: " + opening_name(self.board))
+        self.opening_label.configure(text="Opening: " + self._current_opening)
         score = material_balance(self.board)
         width = max(1, self.material_bar.winfo_width())
         center = width / 2
@@ -846,6 +855,22 @@ class ChessApp:
                 new_player, new_fly = old_player, old_fly
             else:
                 self.player_elo, self.fly_elo, self.elo_history = new_player, new_fly, history
+        try:
+            match_history.append({
+                "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+                "result": "win" if result == 1 else "draw" if result == .5 else "loss",
+                "result_how": result_how(self.board, getattr(self, "resigned", False)),
+                "player_elo_before": int(old_player),
+                "player_elo_after": int(new_player),
+                "fly_elo_before": int(old_fly),
+                "fly_elo_after": int(new_fly),
+                "elo_change": int(new_player) - int(old_player),
+                "move_count": len(self.board.move_stack),
+                "opening": getattr(self, "_current_opening", None) or "—",
+                "played_as": "white" if self.human == chess.WHITE else "black",
+            })
+        except (OSError, ValueError) as exc:
+            reason = ((reason + "\n") if reason else "") + "Could not save match history: " + str(exc)
         self.player_elo_label.configure(text=f"Local rating: {self.player_elo}*")
         self.refresh_fly_reference()
         window = tk.Toplevel(self.root)

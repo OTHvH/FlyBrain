@@ -39,8 +39,17 @@ def load_data(path="data/elo.json"):
 def load(path="data/elo.json", measured_path=None):
     data = load_data(path)
     measurement_path = Path(measured_path) if measured_path is not None else Path(path).parent / "fly_elo_measured.json"
+    measurement = load_measurement(measurement_path)
+    if measurement is None:
+        return data["player"], DEFAULT_FLY_ELO, False, False
+    value, is_estimate = measurement
+    return data["player"], value, True, is_estimate
+
+
+def load_measurement(path="data/fly_elo_measured.json"):
+    """Read a conditional Fly estimate independently of the local rating file."""
     try:
-        with measurement_path.open(encoding="utf-8") as stream:
+        with Path(path).open(encoding="utf-8") as stream:
             measurement = json.load(stream)
         value = measurement["measured_elo"]
         is_estimate = measurement.get("is_estimate", True)
@@ -49,8 +58,8 @@ def load(path="data/elo.json", measured_path=None):
         if not isinstance(is_estimate, bool):
             raise ValueError("Invalid estimate flag")
     except (OSError, ValueError, TypeError, KeyError):
-        return data["player"], DEFAULT_FLY_ELO, False, False
-    return data["player"], value, True, is_estimate
+        return None
+    return value, is_estimate
 
 
 def save(player_elo, fly_elo, path="data/elo.json", *, history=None):
