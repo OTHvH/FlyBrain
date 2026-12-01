@@ -37,6 +37,29 @@ PIECES = {"P": "\u2659", "N": "\u2658", "B": "\u2657", "R": "\u2656", "Q": "\u26
           "p": "\u265f", "n": "\u265e", "b": "\u265d", "r": "\u265c", "q": "\u265b", "k": "\u265a"}
 
 
+def _make_tooltip(widget, text):
+    tip = None
+
+    def on_leave(_event):
+        nonlocal tip
+        if tip is not None:
+            tip.destroy()
+            tip = None
+
+    def on_enter(event):
+        nonlocal tip
+        on_leave(event)
+        tip = tk.Toplevel(widget)
+        tip.wm_overrideredirect(True)
+        tip.wm_geometry(f"+{event.x_root + 12}+{event.y_root + 6}")
+        tk.Label(tip, text=text(), justify=tk.LEFT, bg=THEME["BG_ELEVATED"],
+                 fg=THEME["TEXT_PRIMARY"], font=THEME["FONT_MONO"],
+                 padx=8, pady=4, relief=tk.FLAT, bd=1).pack()
+
+    widget.bind("<Enter>", on_enter)
+    widget.bind("<Leave>", on_leave)
+
+
 def find_checkpoint():
     """Prefer the fixed checkpoint, otherwise use the largest numeric step."""
     if CHECKPOINT.is_file():
@@ -84,8 +107,11 @@ class ChessApp:
         self.rating_error = None
         try:
             ratings = elo.load_data(PROJECT_ROOT / "data" / "elo.json")
+            _, self.fly_reference_elo, self.fly_elo_measured, self.fly_elo_is_estimate = elo.load(PROJECT_ROOT / "data" / "elo.json")
         except (OSError, ValueError) as exc:
             ratings = {"player": elo.DEFAULT_PLAYER_ELO, "fly": elo.DEFAULT_FLY_ELO, "history": []}
+            self.fly_reference_elo, self.fly_elo_measured = elo.DEFAULT_FLY_ELO, False
+            self.fly_elo_is_estimate = False
             self.rating_error = str(exc)
         self.player_elo, self.fly_elo, self.elo_history = ratings["player"], ratings["fly"], ratings["history"]
         self.ai_cancel = threading.Event()
@@ -222,8 +248,9 @@ class ChessApp:
         tk.Label(self.fly_bar, text="Fly Brain", bg=PANEL, fg=TEXT, font=THEME["FONT_UI"]).pack(side="left")
         self.fly_material = tk.Label(self.fly_bar, bg=PANEL, fg=MUTED, font=THEME["FONT_UI"])
         self.fly_material.pack(side="left", padx=8)
-        self.fly_elo_label = tk.Label(self.fly_bar, text=f"Local rating: {self.fly_elo}*", bg=THEME["BG_ELEVATED"], fg=THEME["ACCENT_GOLD"], font=THEME["FONT_UI"])
+        self.fly_elo_label = tk.Label(self.fly_bar, text=self.fly_reference_text(), bg=THEME["BG_ELEVATED"], fg=THEME["ACCENT_GOLD"], font=THEME["FONT_UI"])
         self.fly_elo_label.pack(side="right")
+        _make_tooltip(self.fly_elo_label, self.fly_reference_tooltip)
         self.black_captures = tk.Label(board_panel, bg=PANEL, fg=MUTED, font=THEME["FONT_UI"], anchor="w")
         self.black_captures.pack(side="top", fill="x")
         controls = tk.Frame(board_panel, bg=PANEL)
@@ -272,6 +299,25 @@ class ChessApp:
         self.activity = samples
         self.activity_label = str(label) if samples else "No activity data available"
         self.draw_activity()
+
+    def fly_reference_text(self):
+        if self.fly_elo_measured:
+            return f"ELO estimate: {self.fly_reference_elo} (unverified)"
+        return f"ELO: {self.fly_reference_elo} ⚠"
+
+    def fly_reference_tooltip(self):
+        if not self.fly_elo_measured:
+            return "Placeholder — not measured\nUse a calibrated benchmark to estimate strength"
+        if self.fly_elo_is_estimate:
+            return "Estimated (low-game-count or clamped score)\nSee data/fly_elo_measured.json"
+        return "Unverified ELO estimate\nSee data/fly_elo_measured.json"
+
+    def refresh_fly_reference(self):
+        try:
+            _, self.fly_reference_elo, self.fly_elo_measured, self.fly_elo_is_estimate = elo.load(PROJECT_ROOT / "data" / "elo.json")
+        except (OSError, ValueError):
+            self.fly_reference_elo, self.fly_elo_measured, self.fly_elo_is_estimate = elo.DEFAULT_FLY_ELO, False, False
+        self.fly_elo_label.configure(text=self.fly_reference_text())
 
     def show_setup(self):
         from flychess.diagnose import diagnose
@@ -524,6 +570,7 @@ class ChessApp:
             elif kind == "load":
                 self.backend = payload
                 self.model_state = "ready"
+                self.refresh_fly_reference()
                 if hasattr(self, "banner"):
                     self.banner.pack_forget()
                 self.refresh()
@@ -800,7 +847,7 @@ class ChessApp:
             else:
                 self.player_elo, self.fly_elo, self.elo_history = new_player, new_fly, history
         self.player_elo_label.configure(text=f"Local rating: {self.player_elo}*")
-        self.fly_elo_label.configure(text=f"Local rating: {self.fly_elo}*")
+        self.refresh_fly_reference()
         window = tk.Toplevel(self.root)
         window.title("Game Over")
         window.configure(bg=PANEL, padx=20, pady=14)

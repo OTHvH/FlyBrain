@@ -36,9 +36,21 @@ def load_data(path="data/elo.json"):
     return {"player": player, "fly": fly, "history": history[-20:]}
 
 
-def load(path="data/elo.json"):
+def load(path="data/elo.json", measured_path=None):
     data = load_data(path)
-    return data["player"], data["fly"]
+    measurement_path = Path(measured_path) if measured_path is not None else Path(path).parent / "fly_elo_measured.json"
+    try:
+        with measurement_path.open(encoding="utf-8") as stream:
+            measurement = json.load(stream)
+        value = measurement["measured_elo"]
+        is_estimate = measurement.get("is_estimate", True)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError("Invalid rating estimate")
+        if not isinstance(is_estimate, bool):
+            raise ValueError("Invalid estimate flag")
+    except (OSError, ValueError, TypeError, KeyError):
+        return data["player"], DEFAULT_FLY_ELO, False, False
+    return data["player"], value, True, is_estimate
 
 
 def save(player_elo, fly_elo, path="data/elo.json", *, history=None):
