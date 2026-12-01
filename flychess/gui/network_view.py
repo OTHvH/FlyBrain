@@ -16,7 +16,21 @@ COLUMN_HELP = {
 
 
 def bind_column_tooltips(canvas):
-    """Bind once; canvas items are recreated when the trace is redrawn."""
+    """Install hover help and the legend once; trace items redraw separately."""
+    legend = tk.Canvas(canvas.master, height=24, width=canvas.winfo_width(),
+                       bg=THEME["BG_SURFACE"], highlightthickness=0)
+    legend.pack(fill="x", after=canvas)
+
+    def draw_legend(event):
+        legend.delete("all")
+        for index, (color, label) in enumerate((
+                ("#E05252", "Inhibited"), ("#21262D", "Near zero"), ("#00C9A7", "Excited"))):
+            x = event.width * index / 3 + 12
+            legend.create_oval(x - 5, 7, x + 5, 17, fill=color, outline="")
+            legend.create_text(x + 10, 12, anchor="w", text=label,
+                               font=THEME["FONT_MONO"], fill=THEME["TEXT_MUTED"])
+
+    legend.bind("<Configure>", draw_legend)
     tooltip = [None]
     def hide(_event=None):
         if tooltip[0] is not None:
@@ -66,16 +80,21 @@ def draw_network(canvas, network, timestep):
     left, top = (width - size) / 2, 32 + max(0, height - 70 - size) / 2
     if network is None:
         canvas.unbind("<Motion>")
-        canvas.create_text(width / 2, height / 2, anchor="center", text="No activation data — waiting for Fly inference",
+        canvas.create_text(width / 2, height / 2, anchor="center",
+                            text="Waiting for Fly inference — make a move to activate",
                             fill=THEME["TEXT_MUTED"], width=max(1, width - 16))
         return
     trace, nodes, edges, roles, total = network
     state = trace[timestep]
+    abs_vals = np.abs(state)
+    scale = float(np.percentile(abs_vals, 95))
+    if scale < 1e-6:
+        scale = 1e-6
     shown_edges = edges[:MAX_EDGES]
     canvas.create_text(8, 5, anchor="nw", fill=THEME["TEXT_MUTED"], font=THEME["FONT_UI"],
-                       text=(f"Node activation · step {timestep + 1}/{len(trace)} | "
-                             f"active: {int(np.count_nonzero(state > .05))} pos  {int(np.count_nonzero(state < -.05))} neg | "
-                             f"mean |state|: {np.mean(np.abs(state)):.4f}\n"
+                       text=(f"Step {timestep + 1}/8 | range [{state.min():.3f}, {state.max():.3f}] | "
+                             f"scale {scale:.3f} | "
+                             f"active: {int(np.count_nonzero(state > .05))} pos  {int(np.count_nonzero(state < -.05))} neg\n"
                              f"Schematic, not anatomy · {len(nodes)}/{total} nodes · {len(shown_edges)}/{len(edges)} edges · "
                              "edge brightness indicates endpoint states, not measured flow"),
                        width=max(1, width - 16))
@@ -107,8 +126,9 @@ def draw_network(canvas, network, timestep):
             canvas.create_line(x1, y1, x2, y2, fill=color, stipple=stipple, width=1, arrow="last", arrowshape=(5, 6, 2))
     for i, (x, y) in enumerate(positions):
         value = state[i]
-        color = blend("BG_ELEVATED", "ACCENT" if value >= 0 else "ACCENT_RED", min(abs(value) / .3, 1))
-        radius = max(1.5, min(3.0, size * 0.008))
+        t = min(abs(value) / scale, 1.0)
+        color = blend("BG_ELEVATED", "ACCENT" if value >= 0 else "ACCENT_RED", t)
+        radius = 6
         canvas.create_oval(x - radius, y - radius, x + radius, y + radius, fill=color, outline=THEME["TEXT_MUTED"], tags=(f"node{i}",))
     # IDs and roles remain available on hover rather than inventing meaning for colors.
     def show(event):
