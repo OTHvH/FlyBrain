@@ -378,7 +378,8 @@ class GuiGameTests(unittest.TestCase):
         draw_network(canvas, network, 1)
         second = [call.kwargs["fill"] for call in canvas.create_oval.call_args_list]
         self.assertEqual(first, [blend("BG_ELEVATED", "ACCENT", 0), blend("BG_ELEVATED", "ACCENT_RED", 1)])
-        self.assertEqual(second, [blend("BG_ELEVATED", "ACCENT", 1), blend("BG_ELEVATED", "ACCENT", 1)])
+        self.assertEqual(second, [blend("BG_ELEVATED", "ACCENT", 1),
+                                  blend("BG_ELEVATED", "ACCENT", 0.5 / 0.975)])
         draw_network(canvas, None, 0)
         canvas.unbind.assert_called_once_with("<Motion>")
 
@@ -393,7 +394,7 @@ class GuiGameTests(unittest.TestCase):
             canvas.winfo_height.return_value = height
             draw_network(canvas, network, 0)
             labels = [call.kwargs.get("text", "") for call in canvas.create_text.call_args_list]
-            self.assertTrue(any("Schematic, not anatomy" in label and "step 1/2" in label
+            self.assertTrue(any("Schematic, not anatomy" in label and "Step 1/8" in label
                                 for label in labels))
             node_calls = [call for call in canvas.create_oval.call_args_list if "tags" in call.kwargs]
             self.assertEqual(len(node_calls), 2)
@@ -420,7 +421,7 @@ class GuiGameTests(unittest.TestCase):
         canvas.winfo_height.return_value = 240
         draw_network(canvas, None, 0)
         labels = [call.kwargs.get("text") for call in canvas.create_text.call_args_list]
-        self.assertIn("No activation data — waiting for Fly inference", labels)
+        self.assertIn("Waiting for Fly inference — make a move to activate", labels)
         canvas.unbind.assert_called_once_with("<Motion>")
 
     def test_new_game_cancels_animation(self):
