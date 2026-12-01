@@ -1,31 +1,34 @@
-﻿import json, sys
+﻿import json
+import sys
+from pathlib import Path
 
-path = 'data/fly_elo_measured.json'
-try:
-    with open(path) as f:
-        d = json.load(f)
-except FileNotFoundError:
-    print('FAIL: file not found:', path)
-    sys.exit(1)
-except json.JSONDecodeError as ex:
-    print('FAIL: invalid JSON:', ex)
-    sys.exit(1)
+REQUIRED_KEYS = {
+    "measured_elo", "is_estimate", "condition", "games_played", "games_capped",
+    "timestamp", "checkpoint_path", "per_opponent",
+}
 
-required = [
-    'measured_elo', 'games_played', 'timestamp',
-    'checkpoint_path', 'per_opponent', 'is_estimate'
-]
-missing = [k for k in required if k not in d]
-if missing:
-    print('FAIL: missing keys:', missing)
-    sys.exit(1)
-if d['measured_elo'] is None:
-    print('FAIL: measured_elo is None')
-    sys.exit(1)
 
-print('PASS: measured_elo =', d['measured_elo'],
-      '| is_estimate =', d['is_estimate'],
-      '| games =', d['games_played'])
-for o in d['per_opponent']:
-    print(' ', o['name'],
-          'W=%d D=%d L=%d' % (o['wins'], o['draws'], o['losses']))
+def main(path=Path("data/fly_elo_measured.json")):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as ex:
+        print("FAIL:", ex)
+        return 1
+    if not isinstance(data, dict):
+        print("FAIL: expected a JSON object")
+        return 1
+    missing = REQUIRED_KEYS - data.keys()
+    if missing:
+        print("FAIL: missing keys:", sorted(missing))
+        return 1
+    if data["measured_elo"] is None:
+        print("FAIL: measured_elo is None")
+        return 1
+    print("PASS: measured_elo =", data["measured_elo"],
+          "| is_estimate =", data["is_estimate"],
+          "| games =", data["games_played"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

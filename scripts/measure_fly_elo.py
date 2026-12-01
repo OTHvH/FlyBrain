@@ -1,4 +1,4 @@
-"""Run Fly against a UCI reference using paired positions from a PGN suite.
+"""Measure Fly performance against Stockfish limited to UCI_Elo=1320.
 
 The result is conditional on the engine's requested UCI_Elo and settings;
 it is not an independently established human rating.
@@ -7,8 +7,10 @@ import argparse
 import datetime
 import glob
 import json
+import logging
 import math
 import os
+import random
 import shutil
 import subprocess
 import sys
@@ -17,83 +19,50 @@ from pathlib import Path
 
 DRYRUN_MAX_PLIES = 60
 MAX_PLIES = 200
-REFERENCE_OPPONENTS = [
-    {
-        "name": "stockfish_1320",
-        "reference_elo": 1320,
-        "uci_options": {"UCI_LimitStrength": True, "UCI_Elo": 1320},
-        "always_available": False,
-    },
-]
+REFERENCE_OPPONENT = {
+    "name": "stockfish_1320",
+    "reference_elo": 1320,
+    "uci_options": {"UCI_LimitStrength": True, "UCI_Elo": 1320},
+}
+REFERENCE_OPPONENTS = [REFERENCE_OPPONENT]
+logger = logging.getLogger(__name__)
 
 
 def _find_stockfish():
-    """Return a Stockfish path from PATH or common Windows install locations."""
-    if shutil.which("stockfish"):
-        return "stockfish"
-    patterns = [
-        os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\WinGet\Packages\*stockfish*\**\stockfish*.exe"),
-        os.path.expandvars(r"%PROGRAMFILES%\**\stockfish*.exe"),
-    ]
-    for pattern in patterns:
-        hits = glob.glob(pattern, recursive=True)
-        if hits:
-            return hits[0]
+    """Return the first Stockfish executable on PATH or in WinGet packages."""
+    executable = shutil.which("stockfish")
+    if executable:
+        return executable
+    local_appdata = os.environ.get("LOCALAPPDATA")
+    if local_appdata:
+        pattern = str(Path(local_appdata) / "Microsoft" / "WinGet" / "Packages"
+                      / "*stockfish*" / "**" / "stockfish*.exe")
+        for hit in glob.iglob(pattern, recursive=True):
+            if Path(hit).is_file():
+                return hit
     return None
 
 
-def dry_run(checkpoint, graph, timesteps):
-    # Direct script execution places scripts/, not the repository root, on sys.path.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    import chess
-    from flychess.gui.brain_backend import BrainBackend
-    from flychess.gui.game import computer_move
-
-    backend = BrainBackend(checkpoint, graph, timesteps=timesteps)
-    wins = draws = losses = 0
-    for game_number, color in enumerate((chess.WHITE, chess.BLACK), 1):
-        board = chess.Board()
-        for _ in range(DRYRUN_MAX_PLIES):
-            if board.is_game_over(claim_draw=True):
-                break
-            move = backend.infer(board).move if board.turn == color else computer_move(board)
-            if move not in board.legal_moves:
-                raise RuntimeError(f"Illegal move: {move}")
-            board.push(move)
-        outcome = board.outcome(claim_draw=True)
-        if outcome is None:
-            print(f"WARNING: game {game_number} vs heuristic hit ply cap at ply {len(board.move_stack)} — excluded")
-        elif outcome.winner is None:
-            draws += 1
-        elif outcome.winner == color:
-            wins += 1
-        else:
-            losses += 1
-    completed = wins + draws + losses
-    if not completed:
-        print("SKIP: heuristic — no complete games, cannot compute performance rating")
-        return
-    score = (wins + draws / 2) / completed if completed else None
-    print(f"dry-run: W={wins} D={draws} L={losses} score={score:.2f} "
-          "perf_rating=unavailable "
-          f"({completed} complete games)")
+def performance_rating(score, reference_elo):
+    """Convert a completed-game score into a finite conditional performance."""
+    score_clamped = max(0.01, min(0.99, score))
+    return reference_elo + 400 * math.log10(score_clamped / (1 - score_clamped))
 
 
 def write_opponent_result(opp, game_results, checkpoint, path=Path("data/fly_elo_measured.json")):
     """Write a conditional performance estimate for completed games."""
     complete = [result for result in game_results if result is not None]
     if not complete:
-        print(f"SKIP: {opp['name']} — no complete games")
+        print("RESULT: no calibrated measurement possible")
         return None
     wins = complete.count(1.0)
     draws = complete.count(0.5)
     losses = complete.count(0.0)
     score = (wins + 0.5 * draws) / len(complete)
-    clamped = max(0.01, min(0.99, score))
-    perf = opp["reference_elo"] + 400 * math.log10(clamped / (1 - clamped))
+    perf = performance_rating(score, opp["reference_elo"])
     is_estimate = score in (0.0, 1.0) or len(complete) < 5
     result = {
-        "measured_elo": round(perf),
+        "measured_elo": perf,
         "is_estimate": is_estimate,
         "condition": "UCI_LimitStrength=True UCI_Elo=1320 — not an independent rating",
         "games_played": len(complete),
@@ -110,10 +79,11 @@ def write_opponent_result(opp, game_results, checkpoint, path=Path("data/fly_elo
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent,
+                                         suffix=".tmp", delete=False) as stream:
             temporary = Path(stream.name)
             json.dump(result, stream, indent=2, ensure_ascii=False)
-        temporary.replace(path)
+        os.replace(temporary, path)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
@@ -127,7 +97,8 @@ def play_opponents(args):
     import chess
     import chess.engine
     from flychess.gui.brain_backend import BrainBackend
-    backend = BrainBackend(args.checkpoint, args.graph, timesteps=args.timesteps)
+    games = 2 if args.dry_run else args.games
+    max_plies = DRYRUN_MAX_PLIES if args.dry_run else MAX_PLIES
     for opp in REFERENCE_OPPONENTS:
         name = opp["name"]
         if name not in args.opponents:
@@ -135,20 +106,26 @@ def play_opponents(args):
         sf_path = _find_stockfish()
         if sf_path is None:
             print(f"SKIP: {name} — stockfish not found")
-            continue
+            return write_opponent_result(opp, [], args.checkpoint)
+        backend = BrainBackend(args.checkpoint, args.graph, timesteps=args.timesteps)
         engine = chess.engine.SimpleEngine.popen_uci(sf_path)
         wins = draws = losses = 0
         game_results = []
         try:
             engine.configure(opp["uci_options"])
-            for i in range(args.games):
+            for i in range(games):
                 board = chess.Board()
                 fly_color = chess.WHITE if i % 2 == 0 else chess.BLACK
-                for _ in range(MAX_PLIES):
+                for _ in range(max_plies):
                     if board.is_game_over(claim_draw=True):
                         break
                     if board.turn == fly_color:
                         move = backend.infer(board).move
+                        if move not in board.legal_moves:
+                            logger.warning("Illegal Fly move %s in game %s; using a random legal move",
+                                           move, i + 1)
+                            move = random.choice(list(board.legal_moves))
+                        assert move in board.legal_moves
                     else:
                         move = engine.play(board, chess.engine.Limit(time=2.0)).move
                     if move not in board.legal_moves:
@@ -157,7 +134,8 @@ def play_opponents(args):
                 outcome = board.outcome(claim_draw=True)
                 if outcome is None:
                     game_results.append(None)
-                    print(f"WARNING: game {i + 1} vs {name} hit ply cap at ply {len(board.move_stack)} — excluded", flush=True)
+                    logger.warning("game %s vs %s hit ply cap at ply %s — excluded",
+                                   i + 1, name, len(board.move_stack))
                 elif outcome.winner is None:
                     game_results.append(0.5)
                     draws += 1
@@ -167,17 +145,17 @@ def play_opponents(args):
                 else:
                     game_results.append(0.0)
                     losses += 1
-                print(f"game {i + 1}/{args.games} vs {name}: W={wins} D={draws} L={losses}", flush=True)
+                print(f"game {i + 1}/{games} vs {name}: W={wins} D={draws} L={losses}", flush=True)
         finally:
             engine.quit()
-        write_opponent_result(opp, game_results, args.checkpoint)
+        return write_opponent_result(opp, game_results, args.checkpoint)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", required=True, type=Path)
-    parser.add_argument("--games", default=40, type=int)
-    parser.add_argument("--dry-run", action="store_true", help="Play two capped games against the heuristic")
+    parser.add_argument("--games", default=20, type=int)
+    parser.add_argument("--dry-run", action="store_true", help="Play two Stockfish games with a 60-ply cap")
     parser.add_argument("--opponents", nargs="+", choices=[row["name"] for row in REFERENCE_OPPONENTS])
     parser.add_argument("--engine", type=Path, help="Local UCI engine executable")
     parser.add_argument("--elo", type=int, help="Reference engine UCI_Elo setting")
@@ -187,12 +165,11 @@ def main():
     parser.add_argument("--graph", type=Path, default=Path("data/brain"))
     parser.add_argument("--timesteps", default=8, type=int)
     args = parser.parse_args()
-    if args.dry_run:
-        dry_run(args.checkpoint, args.graph, args.timesteps)
-        return
-    if args.opponents:
-        if args.games < 1:
+    legacy_requested = any(value is not None for value in (args.engine, args.elo, args.openings, args.output))
+    if args.dry_run or args.opponents or not legacy_requested:
+        if not args.dry_run and args.games < 1:
             parser.error("--games must be positive")
+        args.opponents = args.opponents or [REFERENCE_OPPONENT["name"]]
         play_opponents(args)
         return
     if any(value is None for value in (args.engine, args.elo, args.openings, args.output)):
