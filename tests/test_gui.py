@@ -18,6 +18,18 @@ from flychess.gui.theme import THEME, blend
 
 
 class GuiGameTests(unittest.TestCase):
+    def test_fly_reference_refresh_and_tooltip(self):
+        app = ChessApp.__new__(ChessApp)
+        app.fly_elo_label = Mock()
+        with patch("flychess.gui.__main__.elo.load", return_value=(1200, 1450, True, True)):
+            app.refresh_fly_reference()
+        self.assertEqual(app.fly_elo_label.configure.call_args.kwargs["text"], "ELO estimate: 1450 (unverified)")
+        self.assertIn("low-game-count", app.fly_reference_tooltip())
+        app.fly_elo_is_estimate = False
+        self.assertIn("Unverified", app.fly_reference_tooltip())
+        app.fly_elo_measured = False
+        self.assertIn("Placeholder", app.fly_reference_tooltip())
+
     def test_board_geometry_resizes_and_renders_both_colors(self):
         app = ChessApp.__new__(ChessApp)
         app.canvas = Mock()

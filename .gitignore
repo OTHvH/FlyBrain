@@ -9,3 +9,4 @@ data/brain/*.npz
 data/flywire-v783/
 data/.flywire-stage-*/
 data/elo.json
+data/fly_elo_measured.json

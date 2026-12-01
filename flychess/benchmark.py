@@ -88,11 +88,12 @@ def main():
     parser.add_argument("--pairs", type=int, default=1)
     parser.add_argument("--nodes", type=int, default=1000, help="UCI search nodes per move")
     parser.add_argument("--timesteps", type=int, default=8)
+    parser.add_argument("--max-plies", type=int, default=200, help="Maximum plies played after each opening")
     parser.add_argument("--elo", type=int, help="Requested UCI_Elo (requires engine UCI_LimitStrength support)")
     parser.add_argument("--openings", type=Path, help="PGN suite: one distinct nonterminal opening per game")
     args = parser.parse_args()
-    if min(args.pairs, args.nodes, args.timesteps) <= 0:
-        parser.error("pairs, nodes and timesteps must be positive")
+    if min(args.pairs, args.nodes, args.timesteps, args.max_plies) <= 0:
+        parser.error("pairs, nodes, timesteps and max-plies must be positive")
     openings = load_openings(args.openings) if args.openings else [("startpos", chess.Board())] * args.pairs
     if len(openings) < args.pairs:
         parser.error("opening suite contains fewer positions than requested pairs")
@@ -121,7 +122,8 @@ def main():
                     game.headers.update({"Event": "FlyChess smoke benchmark", "White": "Fly" if fly_color else engine.id.get("name", "UCI"),
                                          "Black": engine.id.get("name", "UCI") if fly_color else "Fly"})
                     node = game
-                    while not board.is_game_over(claim_draw=True):
+                    plies = 0
+                    while not board.is_game_over(claim_draw=True) and plies < args.max_plies:
                         if board.turn == fly_color:
                             move = backend.infer(board).move
                         else:
@@ -129,13 +131,20 @@ def main():
                         if move is None or move not in board.legal_moves:
                             raise RuntimeError("Opponent returned no legal move")
                         board.push(move)
+                        plies += 1
                         node = node.add_variation(move)
                     outcome = board.outcome(claim_draw=True)
-                    game.headers["Result"] = outcome.result()
+                    game.headers["Result"] = outcome.result() if outcome else "*"
                     pgn.write(str(game) + "\n\n")
                     pgn.flush()
+                    if outcome is None:
+                        print(f"Game {2 * pair + (1 if fly_color else 2)}/{2 * args.pairs}: "
+                              f"ply cap reached; excluded from estimate", flush=True)
+                        continue
                     summary["games"].append({"pair": pair, "opening_id": opening_id,
                                              "fly": "white" if fly_color else "black", "result": outcome.result()})
+                    print(f"Game {2 * pair + (1 if fly_color else 2)}/{2 * args.pairs}: "
+                          f"{outcome.result()}", flush=True)
         summary["estimated_elo_under_these_benchmark_conditions"] = estimate_strength(summary["games"], args.elo)
         (args.output / "results.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     finally:
