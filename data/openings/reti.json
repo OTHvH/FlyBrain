@@ -1,0 +1,53 @@
+{
+  "version": 1, "family": "Réti Opening",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["Nf3", "Develop and control central squares without committing a central pawn."],
+    ["d5", "Occupy the center."],
+    ["c4", "Challenge d5 from the flank: the characteristic Réti idea."]
+  ],
+  "lessons": [
+    {
+      "id": "reti-classical", "name": "Classical fianchetto", "key_ply": 4,
+      "white_plan": "Pressure the center with the c-pawn and fianchettoed bishop, keeping the choice of d3 or d4 flexible.",
+      "black_plan": "Support d5 and develop naturally. Use the central presence without overextending into targets for White's bishops.",
+      "caution": "Starting with Nf3 alone does not determine the eventual opening. Many Réti move orders transpose into other families.",
+      "question": "How does White challenge the center without immediately occupying it with d4?",
+      "answer": "The c4 pawn attacks d5, while the fianchettoed bishop and knights add pressure from a distance.",
+      "continuation": [
+        ["e6", "Support the central pawn and open the f8 bishop."],
+        ["g3", "Prepare pressure from the long diagonal."],
+        ["Nf6", "Develop and reinforce d5."],
+        ["Bg2", "Develop the bishop toward the center."],
+        ["Be7", "Prepare castling."],
+        ["O-O", "Secure White's king."],
+        ["O-O", "Secure Black's king."],
+        ["b3", "Prepare the second bishop's fianchetto."],
+        ["c5", "Gain central space and challenge White's flank control."],
+        ["Bb2", "Develop the second bishop toward the center."],
+        ["Nc6", "Complete knight development."]
+      ]
+    },
+    {
+      "id": "reti-accepted", "name": "Accepted center challenge", "key_ply": 4,
+      "white_plan": "Recover c4 through development, castle, and use flexible central pawns to choose a suitable structure.",
+      "black_plan": "Accept the c-pawn temporarily, develop, and use ...c5 to establish central influence without trying to hold extra material forever.",
+      "caution": "This route differs from the Queen's Gambit Accepted because White's d-pawn is still on d2. That changes central options and tactics.",
+      "question": "Which uncommitted pawn keeps White's central structure flexible here?",
+      "answer": "The d-pawn remains on d2, allowing White to choose d3 or d4 later according to Black's setup.",
+      "continuation": [
+        ["dxc4", "Accept the c-pawn and release central tension."],
+        ["e3", "Open the f1 bishop toward c4."],
+        ["Nf6", "Develop and control e4."],
+        ["Bxc4", "Recover the pawn while developing."],
+        ["e6", "Prepare bishop development."],
+        ["O-O", "Secure the king."],
+        ["c5", "Establish central influence."],
+        ["b3", "Prepare the remaining bishop's fianchetto."],
+        ["Be7", "Prepare castling."],
+        ["Bb2", "Develop toward the center."],
+        ["O-O", "Secure Black's king."]
+      ]
+    }
+  ]
+}

@@ -32,6 +32,39 @@ from flychess.connectome.graph import BrainGraph
 from flychess.chess.moves import MoveIndex
 
 
+EDGE_GRAD_CHUNK = 65536
+
+
+class _SparseMatmul(torch.autograd.Function):
+    """Differentiate only existing edges, without an N x N weight gradient.
+
+    matrix is a detached CSR cache of indices/values. Gradients flow through
+    the separate edge-value vector and dense recurrent state instead of
+    PyTorch's sparse-matrix gradient accumulation.
+    """
+
+    @staticmethod
+    def forward(ctx, matrix, indices, values, dense):
+        ctx.save_for_backward(matrix, indices, dense)
+        return torch.sparse.mm(matrix, dense)
+
+    @staticmethod
+    def backward(ctx, grad_output):
+        matrix, indices, dense = ctx.saved_tensors
+        grad_values = grad_dense = None
+        if ctx.needs_input_grad[2]:
+            grad_values = dense.new_empty(indices.shape[1])
+            for start in range(0, indices.shape[1], EDGE_GRAD_CHUNK):
+                end = min(start + EDGE_GRAD_CHUNK, indices.shape[1])
+                post, pre = indices[:, start:end]
+                grad_values[start:end] = (
+                    grad_output.index_select(0, post) * dense.index_select(0, pre)
+                ).sum(dim=1)
+        if ctx.needs_input_grad[3]:
+            grad_dense = torch.sparse.mm(matrix.transpose(0, 1), grad_output)
+        return None, None, grad_values, grad_dense
+
+
 class ConnectomeRNN(nn.Module):
     def __init__(
         self,
@@ -108,14 +141,15 @@ class ConnectomeRNN(nn.Module):
         nn.init.xavier_uniform_(self.policy_head.weight, gain=0.01)
         nn.init.zeros_(self.value_head.weight)
 
-    def _build_W(self) -> torch.Tensor:
+    def _build_W(self, values=None) -> torch.Tensor:
         """Assemble the full N×N sparse matrix with learnable gains."""
-        gains  = torch.abs(self.W_gain)          # positive gains
-        values = self.W_signs * gains * self.W_abs
+        if values is None:
+            gains = torch.abs(self.W_gain)          # positive gains
+            values = self.W_signs * gains * self.W_abs
         W = torch.sparse_coo_tensor(
             self.W_indices, values, size=(self.N, self.N)
-        ).to_sparse_csr()
-        return W
+        )
+        return W.to_sparse_csr()
 
     # ── forward pass ────────────────────────────────────────────────────
 
@@ -142,13 +176,21 @@ class ConnectomeRNN(nn.Module):
         alpha = torch.sigmoid(self.alpha_raw).clamp(0.05, 0.95)  # (N,)
 
         # Build sparse W (shared across batch)
-        W = self._build_W()
+        bounded_backward = self.training and torch.is_grad_enabled() and x.device.type == "cpu"
+        if bounded_backward:
+            values = self.W_signs * torch.abs(self.W_gain) * self.W_abs
+            W = self._build_W(values.detach())
+        else:
+            W = self._build_W()
 
         # Recurrent dynamics
         h = board_feat.new_zeros(B, self.N)
         for _ in range(self.T):
             # W has postsynaptic rows, so its product propagates pre -> post.
-            Wh = torch.sparse.mm(W, h.T).T
+            if bounded_backward:
+                Wh = _SparseMatmul.apply(W, self.W_indices, values, h.T).T
+            else:
+                Wh = torch.sparse.mm(W, h.T).T
             h = (1 - alpha) * h + alpha * torch.tanh(Wh + x + self.bias)
             if trace_callback is not None:
                 trace_callback(h)

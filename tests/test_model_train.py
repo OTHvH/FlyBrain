@@ -9,10 +9,11 @@ import chess
 import numpy as np
 import scipy.sparse as sp
 import torch
+import zstandard
 
 from flychess.chess.moves import MoveIndex
 from flychess.connectome.graph import BrainGraph
-from flychess.model.brain import ConnectomeRNN
+from flychess.model.brain import ConnectomeRNN, _SparseMatmul
 from flychess.train.train import PGNDataset, make_parser, train
 
 
@@ -27,6 +28,43 @@ def graph():
 
 
 class ModelTests(unittest.TestCase):
+    def test_bounded_cpu_backward_matches_csr_outputs_and_gradients(self):
+        torch.manual_seed(7)
+        recurrent_graph = BrainGraph(
+            W=sp.csr_matrix(np.array([[.2, 1., 0.], [-.3, 0., .4], [0., -.6, .1]])),
+            sensory_idx=np.array([0]), descending_idx=np.array([1, 2]),
+            central_idx=np.array([], dtype=int), root_to_idx={},
+        )
+        model = ConnectomeRNN(recurrent_graph, n_moves=2, n_timesteps=8)
+        reference = ConnectomeRNN(recurrent_graph, n_moves=2, n_timesteps=8)
+        reference.load_state_dict(model.state_dict())
+        inputs = torch.randn(4, 780)
+        actual = model(inputs)
+        sum(tensor.square().sum() for tensor in actual).backward()
+        reference.eval()  # CSR reference, with gradients enabled for comparison.
+        self.assertEqual(reference._build_W().layout, torch.sparse_csr)
+        expected = reference(inputs)
+        sum(tensor.square().sum() for tensor in expected).backward()
+        for a, b in zip(actual, expected):
+            torch.testing.assert_close(a, b)
+        for a, b in zip(model.parameters(), reference.parameters()):
+            torch.testing.assert_close(a.grad, b.grad)
+        model.eval()
+        with torch.no_grad():
+            self.assertEqual(model._build_W().layout, torch.sparse_csr)
+
+    def test_sparse_edge_backward_gradcheck_with_chunking(self):
+        indices = torch.tensor([[2, 0, 1, 2], [0, 1, 2, 2]])
+        values = torch.tensor([.3, -.7, .2, 1.], dtype=torch.double, requires_grad=True)
+        dense = torch.randn(3, 2, dtype=torch.double, requires_grad=True)
+
+        def multiply(edge_values, state):
+            matrix = torch.sparse_coo_tensor(indices, edge_values.detach(), (3, 3)).to_sparse_csr()
+            return _SparseMatmul.apply(matrix, indices, edge_values, state)
+
+        with patch("flychess.model.brain.EDGE_GRAD_CHUNK", 2):
+            self.assertTrue(torch.autograd.gradcheck(multiply, (values, dense)))
+
     def test_optional_trace_observes_real_states_without_changing_forward(self):
         model = ConnectomeRNN(graph(), n_moves=2, n_timesteps=2)
         inputs = torch.zeros(2, 780)
@@ -77,6 +115,71 @@ class ModelTests(unittest.TestCase):
 
 
 class DatasetTests(unittest.TestCase):
+    def test_compressed_dataset_matches_plain_and_restarts(self):
+        pgn = ('\ufeff[WhiteElo "2000"]\n[BlackElo "1900"]\n[Result "1-0"]\n\n1. e4 e5 1-0\n\n'
+               '[WhiteElo "2100"]\n[BlackElo "1800"]\n[Result "0-1"]\n\n1. d4 d5 0-1\n')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "games.pgn"
+            path.write_text(pgn, encoding="utf-8")
+            compressed = path.with_suffix(".pgn.zst")
+            compressed.write_bytes(zstandard.ZstdCompressor().compress(pgn.encode("utf-8")))
+            index = MoveIndex()
+            expected = list(PGNDataset(path, index))
+            dataset = PGNDataset(compressed, index)
+            for _ in range(2):
+                actual = list(dataset)
+                self.assertEqual(len(actual), 4)
+                for a, b in zip(actual, expected):
+                    np.testing.assert_array_equal(a[0], b[0])
+                    self.assertEqual(a[1:], b[1:])
+            self.assertEqual(len(list(PGNDataset(compressed, index, max_positions=3))), 3)
+
+    def test_black_rating_filter_and_bounded_shuffle(self):
+        pgn = ('[WhiteElo "2000"]\n[BlackElo "1200"]\n[Result "1-0"]\n\n1. e4 1-0\n\n'
+               '[WhiteElo "2000"]\n[BlackElo "1900"]\n[Result "1-0"]\n\n1. d4 d5 2. c4 1-0\n')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "games.pgn"
+            path.write_text(pgn, encoding="utf-8")
+            index = MoveIndex()
+            ordered = list(PGNDataset(path, index, min_black_elo=1800))
+            self.assertEqual(len(ordered), 3)
+            dataset = PGNDataset(path, index, min_black_elo=1800, shuffle_buffer=2, seed=3)
+            shuffled = list(dataset)
+            self.assertCountEqual([row[1:] for row in shuffled], [row[1:] for row in ordered])
+            self.assertEqual([row[1:] for row in shuffled], [row[1:] for row in dataset])
+
+    def test_resume_records_selected_dataset_and_does_not_overwrite(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "first.pgn"
+            second = root / "second.pgn.zst"
+            pgn = '[WhiteElo "2000"]\n[Result "1-0"]\n\n1. e4 1-0\n'
+            first.write_text(pgn, encoding="utf-8")
+            second.write_bytes(zstandard.ZstdCompressor().compress(pgn.replace("e4", "d4").encode()))
+            parser = make_parser()
+            args = parser.parse_args(["--pgn", str(first), "--checkpoint-dir", str(root / "out"),
+                                      "--steps", "2", "--batch-size", "1", "--timesteps", "2",
+                                      "--shuffle-buffer", "0"])
+            with patch.object(BrainGraph, "load", return_value=graph()), \
+                 patch("torch.cuda.is_available", return_value=False):
+                saved = train(args)
+                before = saved.read_bytes()
+                args.resume, args.pgn = saved, str(second)
+                resumed = train(args)
+                self.assertEqual(resumed.name, "fly-chess-step4.pt")
+                data = torch.load(resumed, weights_only=True)
+                self.assertEqual(data["step"], 4)
+                self.assertEqual(data["training"]["start_step"], 2)
+                self.assertEqual(data["training"]["pgn_path"], str(second.resolve()))
+                self.assertEqual(data["training"]["positions_seen"], 2)
+                self.assertEqual(saved.read_bytes(), before)
+                with self.assertRaises(FileExistsError):
+                    train(args)
+                self.assertFalse(list((root / "out").glob("*.tmp")))
+                args.timesteps = 3
+                with self.assertRaisesRegex(ValueError, "timesteps"):
+                    train(args)
+
     def test_defaults_and_optional_limit(self):
         parser = make_parser()
         args = parser.parse_args(["--pgn", "games.pgn"])

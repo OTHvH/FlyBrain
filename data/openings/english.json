@@ -1,0 +1,53 @@
+{
+  "version": 1, "family": "English Opening",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["c4", "Control d5 from the flank and keep the central pawns flexible."]
+  ],
+  "lessons": [
+    {
+      "id": "english-reversed-sicilian", "name": "Reversed Sicilian", "key_ply": 2,
+      "white_plan": "Fianchetto the king's bishop, control d5, and use the extra tempo to develop before deciding on a central break.",
+      "black_plan": "Use the e5 pawn for central space, develop quickly, and challenge White's flank setup with ...d5 when appropriate.",
+      "caution": "The position resembles a Sicilian with colors reversed, but the extra tempo changes concrete tactics. Do not copy plans mechanically.",
+      "question": "Why is this structure called a reversed Sicilian?",
+      "answer": "White's c-pawn faces Black's e-pawn, mirroring the Sicilian's pawn arrangement with the colors reversed.",
+      "continuation": [
+        ["e5", "Occupy the center opposite White's flank pawn."],
+        ["Nc3", "Increase control of d5."],
+        ["Nf6", "Develop and control central squares."],
+        ["g3", "Prepare the long-diagonal bishop."],
+        ["d5", "Challenge the center immediately."],
+        ["cxd5", "Exchange on d5."],
+        ["Nxd5", "Recapture with an active knight."],
+        ["Bg2", "Develop with pressure along the long diagonal."],
+        ["Nb6", "Retreat the knight to reduce central exchanges."],
+        ["Nf3", "Develop and prepare castling."],
+        ["Nc6", "Defend e5 and develop."],
+        ["O-O", "Secure the king."],
+        ["Be7", "Prepare Black's castling."]
+      ]
+    },
+    {
+      "id": "english-symmetrical", "name": "Symmetrical Variation", "key_ply": 2,
+      "white_plan": "Develop behind the fianchetto and prepare a well-supported d4 break to change the symmetrical structure.",
+      "black_plan": "Match central control and develop efficiently. Be ready to choose an independent plan when White changes the pawn tension.",
+      "caution": "Symmetry is temporary. Copying an attacking move without checking its threats can lose time or material.",
+      "question": "Which central pawn break can help White challenge the symmetrical setup?",
+      "answer": "d4, when supported by the pieces, can open central lines and create useful imbalances.",
+      "continuation": [
+        ["c5", "Match White's flank control of the center."],
+        ["Nc3", "Develop and control d5."],
+        ["Nc6", "Develop and control d4."],
+        ["g3", "Prepare a fianchetto."],
+        ["g6", "Prepare Black's own fianchetto."],
+        ["Bg2", "Develop on the long diagonal."],
+        ["Bg7", "Contest the central dark squares."],
+        ["Nf3", "Develop and prepare castling."],
+        ["Nf6", "Develop and control e4."],
+        ["O-O", "Secure White's king."],
+        ["O-O", "Secure Black's king."]
+      ]
+    }
+  ]
+}

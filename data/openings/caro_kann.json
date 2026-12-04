@@ -1,0 +1,76 @@
+{
+  "version": 1, "family": "Caro-Kann Defense",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["e4", "Claim central space."],
+    ["c6", "Prepare ...d5 with c-pawn support."],
+    ["d4", "Build a two-pawn center."],
+    ["d5", "Challenge e4."]
+  ],
+  "lessons": [
+    {
+      "id": "caro-classical", "name": "Classical — ...Bf5", "key_ply": 8,
+      "white_plan": "Develop with space, gain time against the bishop, and coordinate before choosing how to attack.",
+      "black_plan": "Develop the c8 bishop outside the pawn chain before playing ...e6. Complete development behind a solid center.",
+      "caution": "Chasing the bishop with pawns gains space but also uses time. Do not neglect development once the bishop has found safety.",
+      "question": "Why develop the light-squared bishop before playing ...e6?",
+      "answer": "It avoids trapping that bishop behind the e6-d5 pawn chain, one of the strategic attractions of the Caro-Kann.",
+      "continuation": [
+        ["Nc3", "Defend e4 and develop."],
+        ["dxe4", "Resolve the central tension."],
+        ["Nxe4", "Recapture with an active knight."],
+        ["Bf5", "Develop the bishop before closing its diagonal with ...e6."],
+        ["Ng3", "Attack the bishop while keeping the knight active."],
+        ["Bg6", "Preserve the bishop."],
+        ["h4", "Gain kingside space and threaten to advance further."],
+        ["h6", "Create a retreat on h7 for the bishop."],
+        ["Nf3", "Develop and prepare king safety."],
+        ["Nd7", "Develop toward central squares."],
+        ["h5", "Gain space and attack the bishop."],
+        ["Bh7", "Retreat along the prepared diagonal."]
+      ]
+    },
+    {
+      "id": "caro-advance", "name": "Advance — Short setup", "key_ply": 5,
+      "white_plan": "Use the e5 pawn for space while developing quietly with Nf3 and Be2. Meet Black's central breaks with coordinated pieces.",
+      "black_plan": "Develop the bishop outside the chain, support d5 with ...e6, and seek ...c5 to undermine White's center.",
+      "caution": "White's space is an asset only if the center remains supported. Avoid assuming that a closed position permits unlimited flank pawn moves.",
+      "question": "What pawn break should Black prepare against White's d4-e5 chain?",
+      "answer": "...c5 attacks d4, the base of White's chain. It is often Black's main route to active central play.",
+      "continuation": [
+        ["e5", "Gain space and close the center."],
+        ["Bf5", "Develop the bishop before ...e6."],
+        ["Nf3", "Develop and support d4."],
+        ["e6", "Reinforce d5 and open the f8 bishop."],
+        ["Be2", "Prepare castling without extra pawn commitments."],
+        ["c5", "Challenge the base of White's pawn chain."],
+        ["O-O", "Secure the king before deciding how to resolve the tension."],
+        ["Nc6", "Develop with pressure on d4."],
+        ["Be3", "Support the center and complete bishop development."],
+        ["cxd4", "Exchange on d4."],
+        ["Nxd4", "Recapture with an active central knight."]
+      ]
+    },
+    {
+      "id": "caro-panov", "name": "Panov Attack", "key_ply": 7,
+      "white_plan": "Use c4 to challenge d5, develop actively, and exploit open lines. If an isolated d-pawn results, seek activity rather than passive defense.",
+      "black_plan": "Pressure the central pawns and develop solidly. Exchanges can make an isolated pawn easier to attack later.",
+      "caution": "An isolated queen's pawn is neither automatically strong nor weak: it offers space and open lines but needs protection in simplified positions.",
+      "question": "What structural trade-off can White accept in the Panov?",
+      "answer": "An isolated d-pawn can give active pieces and central space, at the cost of a long-term target when pieces are exchanged.",
+      "continuation": [
+        ["exd5", "Resolve the center."],
+        ["cxd5", "Recapture with the c-pawn."],
+        ["c4", "Challenge d5 immediately: the Panov Attack."],
+        ["Nf6", "Develop and reinforce d5."],
+        ["Nc3", "Develop with more pressure on d5."],
+        ["e6", "Support the central pawn and open the bishop."],
+        ["Nf3", "Complete knight development."],
+        ["Bb4", "Pin the c3 knight and increase central pressure."],
+        ["Bd3", "Develop toward the kingside."],
+        ["O-O", "Secure the king."],
+        ["O-O", "Bring White's king to safety."]
+      ]
+    }
+  ]
+}

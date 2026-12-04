@@ -24,7 +24,8 @@ def checkpoint_at(directory):
 def diagnose(graph_dir=None, checkpoint=None, *, deep=False, timesteps=8):
     graph_dir = Path(graph_dir or ROOT / "data" / "brain").resolve()
     checkpoint = Path(checkpoint).resolve() if checkpoint else checkpoint_at(ROOT / "checkpoints")
-    pgns = [str(path) for path in sorted((ROOT / "data").glob("*.pgn")) if path.is_file()]
+    pgns = [str(path) for pattern in ("*.pgn", "*.pgn.zst")
+            for path in sorted((ROOT / "data").glob(pattern)) if path.is_file()]
     result = {"graph_dir": str(graph_dir), "full_npz": (graph_dir / "full.npz").is_file(),
               "meta_npz": (graph_dir / "meta.npz").is_file(),
               "checkpoint": str(checkpoint) if checkpoint else None,

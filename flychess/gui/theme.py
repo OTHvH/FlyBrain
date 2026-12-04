@@ -40,6 +40,10 @@ def section_label(parent, text):
 
 def configure_ttk(root):
     style = ttk.Style(root)
+    # Native Windows themes ignore the readonly field color, yielding light
+    # text on a white field. Clam honors the palette for readable selectors.
+    if "clam" in style.theme_names():
+        style.theme_use("clam")
     style.configure("TCombobox", fieldbackground=THEME["BG_ELEVATED"],
                     background=THEME["BG_ELEVATED"], foreground=THEME["TEXT_PRIMARY"],
                     arrowcolor=THEME["TEXT_PRIMARY"], bordercolor=THEME["BORDER"], font=THEME["FONT_UI"])

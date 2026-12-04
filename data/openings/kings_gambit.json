@@ -1,0 +1,49 @@
+{
+  "version": 1, "family": "King's Gambit",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["e4", "Occupy the center."],
+    ["e5", "Contest the center."],
+    ["f4", "Offer the f-pawn to divert Black's e-pawn and seek active play."]
+  ],
+  "lessons": [
+    {
+      "id": "kings-gambit-accepted", "name": "Accepted — Modern Defense", "key_ply": 6,
+      "white_plan": "Develop quickly, regain central influence, and secure the king. Use active pieces rather than trying to recover the pawn at any cost.",
+      "black_plan": "Accept the pawn, then use ...d5 to challenge the center and return material when it helps development.",
+      "caution": "Moving the f-pawn exposes White's king. The initiative must be supported by concrete moves, not an assumption that all sacrifices work.",
+      "question": "Why can Black return a pawn with ...d5 instead of holding all the extra material?",
+      "answer": "The central break frees Black's pieces and reduces White's initiative. Development can matter more than keeping the extra pawn.",
+      "continuation": [
+        ["exf4", "Accept the gambit and remove White's f-pawn."],
+        ["Nf3", "Develop and control h4, making an immediate queen check there less effective."],
+        ["d5", "Counterattack the center and free the c8 bishop."],
+        ["exd5", "Take the central pawn."],
+        ["Nf6", "Develop with pressure on d5."],
+        ["Bc4", "Develop toward f7."],
+        ["Nxd5", "Regain the central pawn and centralize the knight."],
+        ["O-O", "Secure the king and activate the rook."],
+        ["Be7", "Prepare castling and complete kingside development."]
+      ]
+    },
+    {
+      "id": "kings-gambit-declined", "name": "Declined — Classical", "key_ply": 4,
+      "white_plan": "Support e4 with d3, develop the knights, and prepare castling. Decide how to resolve the f4/e5 tension after development.",
+      "black_plan": "Decline the pawn, place the bishop actively on c5, and develop behind the central pawn on e5.",
+      "caution": "The bishop on c5 influences g1 as well as f2. King safety remains a priority even though Black declined the gambit.",
+      "question": "What does Black gain by declining the pawn with ...Bc5?",
+      "answer": "Black develops a piece with pressure toward White's king, avoiding time spent trying to hold an extra pawn.",
+      "continuation": [
+        ["Bc5", "Decline the gambit and develop on an active diagonal."],
+        ["Nf3", "Develop and attack e5."],
+        ["d6", "Defend e5 and release the c8 bishop."],
+        ["c3", "Prepare d4 and limit some knight jumps."],
+        ["Nf6", "Develop with pressure on e4."],
+        ["d3", "Support e4 and open the c1 bishop."],
+        ["O-O", "Secure Black's king."],
+        ["Be2", "Prepare to castle and complete kingside development."],
+        ["Nc6", "Develop the remaining knight toward the center."]
+      ]
+    }
+  ]
+}

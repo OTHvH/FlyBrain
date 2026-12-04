@@ -1,0 +1,55 @@
+{
+  "version": 1, "family": "Alekhine Defense",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["e4", "Occupy the center."],
+    ["Nf6", "Attack e4 and invite White's pawns forward."],
+    ["e5", "Gain space and attack the knight."],
+    ["Nd5", "Centralize the knight rather than retreating home."],
+    ["d4", "Support e5 and build a center."],
+    ["d6", "Challenge the advanced e5 pawn."]
+  ],
+  "lessons": [
+    {
+      "id": "alekhine-modern", "name": "Modern Variation", "key_ply": 7,
+      "white_plan": "Develop behind the space advantage with Nf3 and Be2. Keep the pawn center supported rather than chasing the knight indefinitely.",
+      "black_plan": "Provoke central advances, then attack the pawns with ...d6 and active pieces. Use exchanges to reduce White's space.",
+      "caution": "A large pawn center needs piece support. Extra space can become a collection of targets if White neglects development.",
+      "question": "Why does White choose Nf3 instead of immediately advancing another pawn?",
+      "answer": "It develops a piece and supports d4, helping the existing center before making more commitments.",
+      "continuation": [
+        ["Nf3", "Develop and reinforce d4."],
+        ["Bg4", "Pin the knight and increase pressure on the center."],
+        ["Be2", "Develop and reduce the pin's effect."],
+        ["e6", "Support the knight and open the f8 bishop."],
+        ["O-O", "Secure the king."],
+        ["Be7", "Prepare castling."],
+        ["c4", "Gain space and attack the d5 knight."],
+        ["Nb6", "Retreat while retaining pressure on c4."],
+        ["Nc3", "Develop the remaining knight."],
+        ["O-O", "Secure Black's king."]
+      ]
+    },
+    {
+      "id": "alekhine-exchange", "name": "Exchange Variation", "key_ply": 9,
+      "white_plan": "Use the space on c4 and d4, develop quickly, and watch Black's pressure on the center.",
+      "black_plan": "Recover on d6, fianchetto the bishop, and pressure White's central pawns rather than trying to match their space immediately.",
+      "caution": "Black's retreating knight is not necessarily misplaced. On b6 it attacks c4 and can help undermine White's center.",
+      "question": "What target does Black's knight on b6 attack?",
+      "answer": "The c4 pawn. White's space-gaining pawn moves give Black concrete targets for counterplay.",
+      "continuation": [
+        ["c4", "Gain space and attack the knight."],
+        ["Nb6", "Retreat with pressure on c4."],
+        ["exd6", "Resolve the central tension."],
+        ["cxd6", "Recapture while keeping the e-pawn available for central play."],
+        ["Nc3", "Develop and support central control."],
+        ["g6", "Prepare a bishop aimed at d4."],
+        ["Nf3", "Develop and reinforce d4."],
+        ["Bg7", "Pressure the long diagonal."],
+        ["Be2", "Prepare castling."],
+        ["O-O", "Secure the king."],
+        ["O-O", "Complete White's king safety."]
+      ]
+    }
+  ]
+}

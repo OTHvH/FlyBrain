@@ -15,6 +15,7 @@ from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 
 import chess
+import chess.pgn
 from flychess import elo, match_history
 
 from .game import (VALUES, captured_pieces, computer_move, material_balance,
@@ -93,6 +94,16 @@ def saved_model_paths():
     return GRAPH_DIR, None
 
 
+def saved_timesteps():
+    try:
+        value = json.loads(PREFERENCES.read_text(encoding="utf-8")).get("timesteps", 8)
+        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+            return value
+    except (OSError, ValueError, AttributeError):
+        pass
+    return 8
+
+
 class ChessApp:
     def __init__(self, root):
         self.root = root
@@ -107,6 +118,11 @@ class ChessApp:
         self.resigned = False
         self.result_recorded = False
         self._current_opening = "—"
+        self.opening_session = None
+        self.opening_panel = None
+        self.lesson_dialog = None
+        self.move_sources = []
+        self.next_move_source = None
         self.rating_error = None
         try:
             ratings = elo.load_data(PROJECT_ROOT / "data" / "elo.json")
@@ -128,7 +144,7 @@ class ChessApp:
         self.opponent = tk.StringVar(value="Fly model")
         self.startup_missing = missing
         self.delay = tk.IntVar(value=180)
-        self.timesteps = tk.StringVar(value="8")
+        self.timesteps = tk.StringVar(value=str(saved_timesteps()))
         self.evaluation = tk.StringVar()
         self.prediction = tk.StringVar(value="Model prediction: unavailable")
         self.candidates_text = tk.StringVar(value="Candidates: awaiting Fly inference")
@@ -266,6 +282,11 @@ class ChessApp:
         self.stop_button = styled_button(controls, "◼ Stop AI", self.stop_ai, "muted")
         self.stop_button.pack(side="left")
         styled_button(controls, "📋 History", self.show_history, "muted").pack(side="left")
+        study_controls = tk.Frame(board_panel, bg=PANEL)
+        study_controls.pack(side="bottom", fill="x")
+        styled_button(study_controls, "Openings & Practice", self.show_openings, "muted").pack(side="left")
+        tk.Label(study_controls, text="Unrated opening lessons", bg=PANEL, fg=MUTED,
+                 font=THEME["FONT_UI"]).pack(side="left", padx=8)
         self.you_bar = tk.Frame(board_panel, bg=PANEL)
         self.you_bar.pack(side="bottom", fill="x")
         self.you_indicator = tk.Frame(self.you_bar, bg=PANEL, width=2)
@@ -282,6 +303,9 @@ class ChessApp:
         self.canvas.bind("<Configure>", lambda event: self.draw())
         self.canvas.bind("<Button-1>", self.click)
 
+        self.opening_status = tk.StringVar(value="")
+        tk.Label(root, textvariable=self.opening_status, fg=THEME["ACCENT_GOLD"], bg=BG,
+                 anchor="w", wraplength=1100).pack(fill="x", padx=18)
         tk.Label(root, textvariable=self.detail, fg=MUTED, bg=BG, anchor="w", wraplength=1100).pack(fill="x", padx=18)
         self.activity_canvas = tk.Canvas(root, height=1, bg=PANEL, highlightthickness=0)
         self.draw_activity()
@@ -324,7 +348,55 @@ class ChessApp:
         self.fly_elo_label.configure(text=self.fly_reference_text())
 
     def show_history(self):
-        show_match_history(self.root, PROJECT_ROOT / "data" / "fly_elo_measured.json")
+        show_match_history(self.root, PROJECT_ROOT / "data" / "fly_elo_measured.json",
+                           practice=self.practice_record)
+
+    def show_openings(self):
+        from .opening_panel import OpeningPanel
+        panel = getattr(self, "opening_panel", None)
+        if panel is None or not panel.exists():
+            self.opening_panel = OpeningPanel(self)
+        else:
+            panel.refresh()
+            panel.window.lift()
+
+    def practice_record(self, entry):
+        from flychess.openings import OpeningSession, load_catalog
+        saved = entry.get("training") or {}
+        lesson = next((x for x in load_catalog() if x.id == saved.get("selected_id")), None)
+        if lesson is not None:
+            self.new_game(opening_session=OpeningSession(lesson, saved["mode"], saved["start"]),
+                          side=entry.get("played_as", "white").title())
+            self.show_openings()
+
+    def refresh_opening(self):
+        session = getattr(self, "opening_session", None)
+        if session:
+            session.sync(self.board)
+        if hasattr(self, "opening_status"):
+            source = (self.move_sources[-1] if self.move_sources else "—")
+            self.opening_status.set(
+                f"{session.lesson.title} | {session.status(self.board)} | Last move: {source}"
+                if session else f"Free play — no opening book | Last move: {source}")
+        panel = getattr(self, "opening_panel", None)
+        if panel is not None and panel.exists():
+            panel.refresh()
+
+    def show_training(self, graph_path, checkpoint_path):
+        from .training_view import show_training
+
+        def selected(graph, checkpoint, timesteps):
+            PREFERENCES.parent.mkdir(parents=True, exist_ok=True)
+            temporary = PREFERENCES.with_suffix(".tmp")
+            temporary.write_text(json.dumps({"graph": str(graph.resolve()),
+                                             "checkpoint": str(checkpoint.resolve()),
+                                             "timesteps": timesteps}), encoding="utf-8")
+            temporary.replace(PREFERENCES)
+            self.graph_path, self.checkpoint_path = graph, checkpoint
+            self.timesteps.set(str(timesteps))
+            self.detail.set(f"Trained checkpoint selected: {checkpoint.name}. Start a new Fly game to load it.")
+
+        show_training(self.root, graph_path, checkpoint_path, self.timesteps.get(), selected)
 
     def show_setup(self):
         from flychess.diagnose import diagnose
@@ -384,7 +456,8 @@ class ChessApp:
                 try:
                     PREFERENCES.parent.mkdir(parents=True, exist_ok=True)
                     PREFERENCES.write_text(json.dumps({"graph": str(self.graph_path.resolve()),
-                                                       "checkpoint": str(self.checkpoint_path.resolve())}), encoding="utf-8")
+                                                       "checkpoint": str(self.checkpoint_path.resolve()),
+                                                       "timesteps": int(self.timesteps.get())}), encoding="utf-8")
                 except OSError as exc:
                     status.set("Validation passed, but preferences could not be saved: " + str(exc))
                     play_button.configure(state="normal")
@@ -463,6 +536,9 @@ class ChessApp:
         cancel_button = styled_button(window, "Cancel build", cancel_build, "danger")
         cancel_button.configure(state="disabled")
         cancel_button.grid(row=6, column=2)
+        styled_button(window, "Train with another dataset",
+                      lambda: self.show_training(Path(graph.get()), checkpoint.get()),
+                      "muted").grid(row=7, column=0, columnspan=3, pady=12)
 
     def play_baseline(self):
         self.opponent.set("Baseline heuristic")
@@ -490,7 +566,7 @@ class ChessApp:
             canvas.create_rectangle(i * step, min(center, y), (i + 1) * step, max(center, y),
                                     fill=ACCENT, outline="")
 
-    def new_game(self):
+    def new_game(self, *, opening_session=None, side=None):
         mode = self.opponent.get()
         if mode == "Fly model":
             try:
@@ -500,7 +576,7 @@ class ChessApp:
             except ValueError:
                 self.status.set("Cannot start Fly model")
                 self.detail.set("Model timesteps must be a positive integer")
-                return
+                return False
             graph_dir = getattr(self, "graph_path", GRAPH_DIR)
             checkpoint = getattr(self, "checkpoint_path", None) or find_checkpoint()
             missing = [str(path) for path in (graph_dir / "full.npz", graph_dir / "meta.npz") if not path.is_file()]
@@ -510,7 +586,10 @@ class ChessApp:
                 self.status.set("Cannot start Fly model")
                 self.detail.set("Missing: " + ", ".join(missing) +
                                 "  |  Provide these files or select Baseline heuristic and start a new game")
-                return
+                return False
+        if getattr(self, "lesson_dialog", None) is not None:
+            self.lesson_dialog.destroy()
+            self.lesson_dialog = None
         if self.pending is not None:
             self.root.after_cancel(self.pending)
             self.pending = None
@@ -523,9 +602,18 @@ class ChessApp:
         self.resigned = False
         self.result_recorded = False
         self.board.reset()
+        self.opening_session = opening_session
+        self.board = opening_session.initial_board() if opening_session else self.board
+        self.move_sources = ["Lesson setup"] * len(self.board.move_stack)
+        self.next_move_source = None
+        if side is not None:
+            self.color.set(side)
         self._current_opening = "—"
         self.generation += 1
         self.active_opponent = mode
+        self.active_checkpoint = checkpoint if mode == "Fly model" else None
+        self.active_graph = graph_dir if mode == "Fly model" else None
+        self.active_timesteps = timesteps if mode == "Fly model" else None
         self.backend = None
         self.model_state = "loading" if mode == "Fly model" else "ready"
         self.set_activity("", [])
@@ -558,6 +646,7 @@ class ChessApp:
             self.detail.set("Baseline selected: no Fly model files. Missing: " +
                             ", ".join(self.startup_missing) + "  |  Select Fly model to retry")
             self.startup_missing = None
+        return True
 
     def poll_results(self):
         """Apply worker results on the Tk thread, ignoring superseded games."""
@@ -625,6 +714,7 @@ class ChessApp:
                     if hasattr(self, "scrubber"):
                         self.scrubber.configure(to=max(0, len(network[0]) - 1))
                     self.model_state = "ready"
+                    self.next_move_source = "Fly model"
                     self.play(result.move)
                     if hasattr(self, "replay_speed"):
                         self.replay_trace()
@@ -738,6 +828,9 @@ class ChessApp:
             destinations = {m.to_square for m in self.board.legal_moves if m.from_square == self.selected}
         last = self.board.peek() if self.board.move_stack else None
         checked_king = self.board.king(self.board.turn) if self.board.is_check() else None
+        session = getattr(self, "opening_session", None)
+        hint_move = (session.next_move(self.board) if session and session.hint_level >= 2
+                     and self.board.turn == self.human else None)
         for row in range(8):
             for col in range(8):
                 square = square_at(col, row, getattr(self, "orientation", self.human))
@@ -765,7 +858,11 @@ class ChessApp:
                                             fill=THEME["ACCENT"], stipple="gray75", outline="")
                 if square == checked_king:
                     self.canvas.create_rectangle(x + 1.5, y + 1.5, x + cell - 1.5, y + cell - 1.5,
-                                                 outline=THEME["ACCENT_RED"], width=3)
+                                                  outline=THEME["ACCENT_RED"], width=3)
+                if hint_move and (square == hint_move.from_square or
+                                  (session.hint_level == 3 and square == hint_move.to_square)):
+                    self.canvas.create_rectangle(x + 3, y + 3, x + cell - 3, y + cell - 3,
+                                                 outline=ACCENT, width=3)
                 if col == 0:
                     self.canvas.create_text(x0 - 10, y + cell / 2, text=str(chess.square_rank(square) + 1), fill=MUTED, font=THEME["FONT_UI"])
                 if row == 7:
@@ -791,9 +888,14 @@ class ChessApp:
             opponent = "Fly" if self.active_opponent == "Fly model" else "Baseline"
             self.status.set(opponent + " thinking…" + ("  |  Check" if self.board.is_check() else ""))
             self.detail.set("Fly model inference" if self.active_opponent == "Fly model" else "Baseline heuristic  |  no Fly model")
+            session = getattr(self, "opening_session", None)
+            if session and session.next_move(self.board) is not None:
+                self.status.set("Opening book move…")
+                self.detail.set("Selected study route continuation | no model inference")
         self.draw()
         self.refresh_history()
         self.update_controls()
+        self.refresh_opening()
         if result and hasattr(self, "result_recorded") and not self.result_recorded:
             outcome = self.board.outcome(claim_draw=True)
             score = 0.0 if self.resigned else (0.5 if outcome.winner is None else float(outcome.winner == self.human))
@@ -839,7 +941,10 @@ class ChessApp:
         old_player, old_fly = self.player_elo, self.fly_elo
         new_player, new_fly = old_player, old_fly
         reason = None
-        if self.active_opponent != "Fly model":
+        if getattr(self, "opening_session", None) is not None:
+            title = "Opening practice complete"
+            reason = "Opening-training game: local ratings unchanged."
+        elif self.active_opponent != "Fly model":
             title = "Baseline game over"
             reason = "Baseline game: Fly ratings unchanged."
         elif self.rating_error:
@@ -866,8 +971,10 @@ class ChessApp:
                 "fly_elo_after": int(new_fly),
                 "elo_change": int(new_player) - int(old_player),
                 "move_count": len(self.board.move_stack),
+                "ply_count": len(self.board.move_stack),
                 "opening": getattr(self, "_current_opening", None) or "—",
                 "played_as": "white" if self.human == chess.WHITE else "black",
+                **self.game_record(result),
             })
         except (OSError, ValueError) as exc:
             reason = ((reason + "\n") if reason else "") + "Could not save match history: " + str(exc)
@@ -900,13 +1007,43 @@ class ChessApp:
         buttons.pack()
         def again():
             window.destroy()
-            self.new_game()
+            session = getattr(self, "opening_session", None)
+            if session:
+                from flychess.openings import OpeningSession
+                self.new_game(opening_session=OpeningSession(session.lesson, session.mode, session.start))
+            else:
+                self.new_game()
         styled_button(buttons, "Play Again", again).pack(side="left")
         styled_button(buttons, "Close", window.destroy, "muted").pack(side="left")
         window.update_idletasks()
         x = self.root.winfo_rootx() + (self.root.winfo_width() - window.winfo_reqwidth()) // 2
         y = self.root.winfo_rooty() + (self.root.winfo_height() - window.winfo_reqheight()) // 2
         window.geometry(f"+{max(0, x)}+{max(0, y)}")
+
+    def game_record(self, result):
+        """Store replayable moves and their real sources, independently of ratings."""
+        game = chess.pgn.Game.from_board(self.board)
+        white_result = result if self.human == chess.WHITE else 1 - result
+        game.headers["Result"] = "1-0" if white_result == 1 else "0-1" if white_result == 0 else "1/2-1/2"
+        game.headers["White"] = "You" if self.human == chess.WHITE else self.active_opponent
+        game.headers["Black"] = "You" if self.human == chess.BLACK else self.active_opponent
+        sources = getattr(self, "move_sources", [])
+        for node, source in zip(game.mainline(), sources):
+            node.comment = "Source: " + source
+        session = getattr(self, "opening_session", None)
+        if session:
+            game.headers["Event"] = "FlyChess opening practice"
+            game.headers["Opening"] = opening_name(self.board)
+            game.headers["StudyRoute"] = session.lesson.title
+        return {
+            "pgn": str(game), "move_sources": list(sources), "opponent": self.active_opponent,
+            "checkpoint": str(getattr(self, "active_checkpoint", None) or "")
+                          if self.active_opponent == "Fly model" else None,
+            "graph": str(getattr(self, "active_graph", None) or "")
+                     if self.active_opponent == "Fly model" else None,
+            "timesteps": getattr(self, "active_timesteps", None),
+            "training": session.record(self.board) if session else None,
+        }
 
     def update_controls(self):
         if not hasattr(self, "undo_button"):
@@ -947,6 +1084,10 @@ class ChessApp:
         self.pause_replay()
         for _ in range(count):
             self.board.pop()
+        if hasattr(self, "move_sources"):
+            self.move_sources = self.move_sources[:len(self.board.move_stack)]
+        if getattr(self, "opening_session", None):
+            self.opening_session.undo_to(self.board)
         self.resigned = False
         self.selected = None
         self.network = None
@@ -1016,9 +1157,23 @@ class ChessApp:
             self.promotion_window = None
         window.protocol("WM_DELETE_WINDOW", cancel)
 
-    def play(self, move):
+    def play(self, move, *, allow_deviation=False):
         if move not in self.board.legal_moves:
             return
+        session = getattr(self, "opening_session", None)
+        expected = session.next_move(self.board) if session else None
+        if self.board.turn == self.human and expected is not None and move != expected:
+            if session.mode == "Guided lesson" and not allow_deviation:
+                from .opening_panel import choose_deviation
+                choose_deviation(self, move, expected)
+                return
+            session.depart(self.board, move, expected)
+        source = ("Human" if self.board.turn == self.human else
+                  getattr(self, "next_move_source", None) or self.active_opponent)
+        if not hasattr(self, "move_sources"):
+            self.move_sources = []
+        self.move_sources.append(source)
+        self.next_move_source = None
         self.board.push(move)
         self.selected = None
         self.refresh()
@@ -1030,11 +1185,28 @@ class ChessApp:
 
     def computer_turn(self):
         self.pending = None
-        if outcome_text(self.board) or self.board.turn == self.human:
+        if (outcome_text(self.board) or self.board.turn == self.human
+                or getattr(self, "resigned", False)
+                or getattr(self, "model_state", "ready") != "ready"):
+            return
+        session = getattr(self, "opening_session", None)
+        book_move = session.next_move(self.board) if session else None
+        if book_move is not None:
+            self.pause_replay()
+            self.network = None
+            self.draw_network()
+            self.set_activity("", [])
+            self.prediction.set("Opening book move — no model inference")
+            self.candidates_text.set("Opening book: prescribed lesson continuation")
+            self.policy_canvas.delete("all")
+            self.chosen_label.configure(text=f"Opening book: {self.board.san(book_move)}")
+            self.next_move_source = "Opening book"
+            self.play(book_move)
             return
         if self.active_opponent == "Baseline heuristic":
             move = computer_move(self.board)
             if move is not None:
+                self.next_move_source = "Baseline heuristic"
                 self.play(move)
         else:
             self.model_state = "thinking"

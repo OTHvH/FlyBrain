@@ -1,0 +1,54 @@
+{
+  "version": 1, "family": "Dutch Defense",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["d4", "Occupy the center."],
+    ["f5", "Control e4 from the flank while accepting kingside weaknesses."],
+    ["g3", "Prepare a bishop aimed at the central dark squares."],
+    ["Nf6", "Develop and reinforce e4."],
+    ["Bg2", "Develop on the long diagonal."]
+  ],
+  "lessons": [
+    {
+      "id": "dutch-leningrad", "name": "Leningrad Variation", "key_ply": 6,
+      "white_plan": "Develop behind the fianchetto, pressure the center, and watch for weaknesses created by Black's f-pawn advance.",
+      "black_plan": "Fianchetto the bishop and prepare ...e5 to build central play. Coordinate before starting a kingside attack.",
+      "caution": "The early ...f5 weakens Black's king. An attack needs development and central control, not just more pawn pushes.",
+      "question": "What central break does Black often prepare in the Leningrad?",
+      "answer": "...e5, supported by ...d6 and the pieces, challenges White's center and opens attacking possibilities.",
+      "continuation": [
+        ["g6", "Prepare the Leningrad bishop's fianchetto."],
+        ["Nf3", "Develop and support d4."],
+        ["Bg7", "Place the bishop on the long diagonal."],
+        ["O-O", "Secure White's king."],
+        ["O-O", "Secure Black's king."],
+        ["c4", "Increase central space."],
+        ["d6", "Prepare a supported ...e5 break."],
+        ["Nc3", "Develop and pressure central squares."],
+        ["Qe8", "Support ...e5 and keep kingside options available."]
+      ]
+    },
+    {
+      "id": "dutch-stonewall", "name": "Stonewall setup", "key_ply": 10,
+      "white_plan": "Use the outpost on e5, exchange useful defenders when appropriate, and pressure the dark squares around Black's center.",
+      "black_plan": "Build the f5-e6-d5-c6 chain, seek a knight on e4, and find a route for the restricted c8 bishop.",
+      "caution": "The Stonewall controls e4 but leaves e5 weak and restricts Black's light-squared bishop. These are permanent strategic trade-offs.",
+      "question": "Which central square is a natural outpost for White against the Stonewall?",
+      "answer": "e5, because Black's d- and f-pawns have advanced and cannot chase a white piece from that square.",
+      "continuation": [
+        ["e6", "Prepare the Stonewall pawn chain."],
+        ["Nf3", "Develop and control e5."],
+        ["d5", "Establish a firm grip on e4."],
+        ["O-O", "Secure the king."],
+        ["c6", "Complete the Stonewall's central support."],
+        ["c4", "Challenge d5 from the flank."],
+        ["Bd6", "Develop toward White's kingside."],
+        ["b3", "Prepare to challenge Black's active bishop."],
+        ["O-O", "Secure Black's king."],
+        ["Ba3", "Offer to exchange the useful d6 bishop."],
+        ["Bxa3", "Exchange bishops."],
+        ["Nxa3", "Recapture and develop the knight toward c2 or b5."]
+      ]
+    }
+  ]
+}

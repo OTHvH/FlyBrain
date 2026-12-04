@@ -1,0 +1,54 @@
+{
+  "version": 1, "family": "London System",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["d4", "Occupy the center."],
+    ["d5", "Contest the center."],
+    ["Nf3", "Develop and support d4."],
+    ["Nf6", "Develop and control e4."],
+    ["Bf4", "Develop the bishop outside the future e3 pawn chain."]
+  ],
+  "lessons": [
+    {
+      "id": "london-classical", "name": "Classical — ...e6 and ...Bd6", "key_ply": 8,
+      "white_plan": "Build a solid d4-e3 center, develop the bishops actively, and prepare e4 or a useful knight outpost when possible.",
+      "black_plan": "Challenge the f4 bishop with ...Bd6 and undermine d4 with ...c5. Avoid granting White a comfortable setup without central pressure.",
+      "caution": "The London is a flexible setup, not a sequence to play regardless of the opponent's moves. React to attacks on b2 and the center.",
+      "question": "Why does White develop Bf4 before playing e3?",
+      "answer": "The bishop gets outside the pawn chain before e3 closes its original diagonal.",
+      "continuation": [
+        ["e6", "Support d5 and open the f8 bishop."],
+        ["e3", "Reinforce d4 and open the f1 bishop."],
+        ["Bd6", "Challenge the active bishop on f4."],
+        ["Bg3", "Preserve the bishop and keep pressure on the diagonal."],
+        ["O-O", "Secure the king."],
+        ["Bd3", "Develop toward h7."],
+        ["c5", "Challenge White's central pawn."],
+        ["c3", "Support d4 with a pawn."],
+        ["Nc6", "Add central pressure."],
+        ["O-O", "Complete White's king safety."]
+      ]
+    },
+    {
+      "id": "london-early-c5", "name": "Early ...c5 pressure", "key_ply": 6,
+      "white_plan": "Support d4, develop efficiently, and be ready to change the usual setup when Black applies immediate central pressure.",
+      "black_plan": "Challenge d4 early, develop toward the center, and consider pressure on b2 rather than allowing White to develop unopposed.",
+      "caution": "A standard setup does not excuse ignoring direct threats. Check whether b2 or d4 needs defending before making a routine move.",
+      "question": "What does Black challenge with an early ...c5?",
+      "answer": "The d4 pawn, the foundation of White's center. It forces White to think about central tension from the start.",
+      "continuation": [
+        ["c5", "Challenge the center immediately."],
+        ["e3", "Support d4 and open the f1 bishop."],
+        ["Nc6", "Increase pressure on d4."],
+        ["c3", "Reinforce the central pawn."],
+        ["e6", "Open the f8 bishop and support d5."],
+        ["Nbd2", "Develop and support a future e4 break."],
+        ["Bd6", "Challenge the f4 bishop."],
+        ["Bg3", "Retreat while retaining the bishop."],
+        ["O-O", "Secure the king."],
+        ["Bd3", "Develop toward the kingside."],
+        ["b6", "Prepare the c8 bishop's development."]
+      ]
+    }
+  ]
+}

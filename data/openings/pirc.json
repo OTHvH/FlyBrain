@@ -1,0 +1,51 @@
+{
+  "version": 1, "family": "Pirc Defense",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["e4", "Occupy the center."],
+    ["d6", "Prepare flexible development and support e5."],
+    ["d4", "Build a broad center."],
+    ["Nf6", "Develop with pressure on e4."],
+    ["Nc3", "Defend e4."],
+    ["g6", "Prepare the bishop's fianchetto."]
+  ],
+  "lessons": [
+    {
+      "id": "pirc-classical", "name": "Classical System", "key_ply": 7,
+      "white_plan": "Develop naturally with Nf3 and Be2, castle, and use the central space advantage without overextending.",
+      "black_plan": "Fianchetto the bishop and challenge White's center with ...e5 or ...c5 once the pieces support it.",
+      "caution": "Black's restrained center is not a permanent concession. White must be ready for a pawn break against d4 or e4.",
+      "question": "Why does Black allow White to occupy the center first?",
+      "answer": "Black plans to attack that center with pieces and pawn breaks, hoping White's advanced pawns become targets.",
+      "continuation": [
+        ["Nf3", "Develop and reinforce d4."],
+        ["Bg7", "Pressure the long diagonal."],
+        ["Be2", "Prepare kingside castling."],
+        ["O-O", "Secure Black's king."],
+        ["O-O", "Secure White's king."],
+        ["Nc6", "Develop with pressure on d4."],
+        ["Be3", "Develop the remaining bishop and support the center."],
+        ["e5", "Challenge White's central pawn formation."]
+      ]
+    },
+    {
+      "id": "pirc-austrian", "name": "Austrian Attack", "key_ply": 7,
+      "white_plan": "Build a large center with f4, develop rapidly, and prepare e5 when tactically justified.",
+      "black_plan": "Pressure the center before it consolidates. Use ...c5 to attack d4 and open counterplay.",
+      "caution": "Three advanced central pawns provide space but require protection. Premature attacks can leave White's king and center exposed.",
+      "question": "What does f4 add to White's central plan?",
+      "answer": "It supports an e5 advance and gains kingside space, but also weakens the king's shelter and costs development time.",
+      "continuation": [
+        ["f4", "Support e5 and gain more central space."],
+        ["Bg7", "Develop the bishop against the center."],
+        ["Nf3", "Develop and support d4 and e5."],
+        ["O-O", "Secure the king before counterattacking."],
+        ["Bd3", "Develop and support e4."],
+        ["c5", "Challenge d4 from the flank."],
+        ["dxc5", "Resolve the pawn tension."],
+        ["Qa5", "Activate the queen and pressure the queenside."],
+        ["O-O", "Secure the king before further central tactics."]
+      ]
+    }
+  ]
+}

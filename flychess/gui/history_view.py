@@ -7,7 +7,7 @@ from flychess import elo, match_history
 from .theme import THEME, styled_button
 
 
-def show_match_history(parent, measured_path="data/fly_elo_measured.json"):
+def show_match_history(parent, measured_path="data/fly_elo_measured.json", practice=None):
     history = match_history.load()
     window = tk.Toplevel(parent)
     window.title("Match History")
@@ -17,7 +17,16 @@ def show_match_history(parent, measured_path="data/fly_elo_measured.json"):
     footer = tk.Frame(window, bg=THEME["BG_SURFACE"])
     footer.pack(side="bottom", fill="x")
     styled_button(footer, "Close", window.destroy, "muted").pack(side="right", padx=8, pady=4)
-    ratings = [game["player_elo_after"] for game in history if "player_elo_after" in game]
+    selection = {"index": 0}
+    def review():
+        if history:
+            from .game_review import show_game_review
+            show_game_review(window, history[selection["index"]], practice)
+    styled_button(footer, "Review selected game", review, "muted").pack(side="left", padx=8, pady=4)
+    tk.Label(footer, text="Click a row to select", bg=THEME["BG_SURFACE"],
+             fg=THEME["TEXT_MUTED"]).pack(side="left")
+    ratings = [game["player_elo_after"] for game in history
+               if "player_elo_after" in game and not game.get("training")]
     wins, draws, losses = (sum(game.get("result") == result for game in history)
                            for result in ("win", "draw", "loss"))
     best, worst = (max(ratings), min(ratings)) if ratings else ("—", "—")
@@ -78,8 +87,25 @@ def show_match_history(parent, measured_path="data/fly_elo_measured.json"):
                 f"{game.get('played_as', '—').title()}  {result.title()}  "
                 f"({game.get('result_how', '—')})  "
                 f"{game.get('player_elo_before', '—')}→{game.get('player_elo_after', '—')} "
-                f"({game.get('elo_change', 0):+d})  {game.get('move_count', 0)} moves  "
-                f"{game.get('opening', '—')}\n")
+                f"({game.get('elo_change', 0):+d})  {game.get('ply_count', game.get('move_count', 0))} half-moves  "
+                f"{game.get('opening', '—')}")
+        training = game.get("training")
+        if training:
+            line += (f"  |  Study: {training.get('title', '—')} · {training.get('mode', '—')}"
+                     f" · hints {training.get('hints_used', 0)} · unrated")
+        line += "\n"
         text.insert(tk.END, line, (result + "_tag",))
+        tag = f"game_{index}"
+        text.tag_add(tag, f"{index}.0", f"{index}.end")
+        def select(event, index=index):
+            selection["index"] = index - 1
+            text.tag_remove("selected_game", "1.0", "end")
+            text.tag_add("selected_game", f"{index}.0", f"{index}.end")
+        text.tag_bind(tag, "<Button-1>", select)
+        text.tag_bind(tag, "<Double-Button-1>", lambda event, index=index:
+                      (selection.update(index=index - 1), review()))
+    text.tag_configure("selected_game", background=THEME["BG_ELEVATED"])
+    if history:
+        text.tag_add("selected_game", "1.0", "1.end")
     text.configure(state=tk.DISABLED)
     return window

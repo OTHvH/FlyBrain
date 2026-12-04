@@ -1,0 +1,51 @@
+{
+  "version": 1, "family": "Vienna Game",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["e4", "Occupy the center and release the king's bishop."],
+    ["e5", "Contest the center."],
+    ["Nc3", "Develop the queen's knight first, leaving the f-pawn flexible."]
+  ],
+  "lessons": [
+    {
+      "id": "vienna-quiet", "name": "Quiet development", "key_ply": 5,
+      "white_plan": "Develop the bishop to c4, support e4, and castle. Use the flexible move order to choose central play later.",
+      "black_plan": "Develop naturally, challenge e4 with ...Nf6, and prepare ...d5 once the king is safe.",
+      "caution": "Leaving the f-pawn unmoved keeps the king safer. Do not mix a quiet setup with an unsupported pawn attack.",
+      "question": "What does Nc3 contribute before White develops the king's knight?",
+      "answer": "It controls d5 and supports e4, while preserving the choice of whether to play f4 later.",
+      "continuation": [
+        ["Nf6", "Develop and challenge e4."],
+        ["Bc4", "Develop the bishop toward f7."],
+        ["Nc6", "Bring the second knight into play."],
+        ["d3", "Support e4 and release the c1 bishop."],
+        ["Bc5", "Develop actively toward f2."],
+        ["Nf3", "Develop and prepare castling."],
+        ["d6", "Support e5 and open the c8 bishop."],
+        ["O-O", "Secure the king."],
+        ["O-O", "Finish king safety before opening the center."]
+      ]
+    },
+    {
+      "id": "vienna-gambit", "name": "Vienna Gambit — ...d5", "key_ply": 5,
+      "white_plan": "Challenge e5 with f4, gain space with e5, and develop quickly. Pay attention to the weakened king after moving the f-pawn.",
+      "black_plan": "Meet the flank challenge with the central break ...d5. Use the active knight on e4 and avoid passive pawn defense.",
+      "caution": "This is a concrete tactical line. Black can respond in the center instead of accepting the f-pawn; do not assume ...exf4 is forced.",
+      "question": "Why is ...d5 a principled answer to f4?",
+      "answer": "It strikes at White's center while White has spent a tempo on a flank pawn. Black gains active play rather than trying to hold e5 passively.",
+      "continuation": [
+        ["Nf6", "Develop and attack e4."],
+        ["f4", "Challenge the e5 pawn while accepting kingside weaknesses."],
+        ["d5", "Counterattack in the center."],
+        ["fxe5", "Take the e-pawn and attack the f6 knight."],
+        ["Nxe4", "Use the central knight to capture e4."],
+        ["Nf3", "Develop and prepare to challenge the active knight."],
+        ["Be7", "Prepare castling without making further pawn commitments."],
+        ["d3", "Attack the knight on e4 and open the c1 bishop."],
+        ["Nxc3", "Exchange the advanced knight before it is driven back."],
+        ["bxc3", "Recapture and strengthen central control."],
+        ["O-O", "Secure the king before the next central confrontation."]
+      ]
+    }
+  ]
+}

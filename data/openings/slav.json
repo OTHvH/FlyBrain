@@ -1,0 +1,57 @@
+{
+  "version": 1, "family": "Slav Defense",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["d4", "Occupy the center."],
+    ["d5", "Contest the center."],
+    ["c4", "Challenge d5."],
+    ["c6", "Support d5 while leaving the c8 bishop's diagonal open."]
+  ],
+  "lessons": [
+    {
+      "id": "slav-main", "name": "Main line — ...Bf5", "key_ply": 8,
+      "white_plan": "Develop both knights, prevent ...b5 with a4, and recover c4 with an active position.",
+      "black_plan": "Exchange on c4 at the right moment and develop the light-squared bishop before playing ...e6.",
+      "caution": "Move order matters: ...dxc4 frees the d5 square and changes central control. Do not copy a bishop setup without checking the center.",
+      "question": "Why does White play a4 after ...dxc4?",
+      "answer": "It restricts ...b5, making it harder for Black to support the extra pawn on c4 with queenside pawns.",
+      "continuation": [
+        ["Nf3", "Develop and support d4."],
+        ["Nf6", "Develop and support d5."],
+        ["Nc3", "Increase pressure on the center."],
+        ["dxc4", "Resolve the central tension and accept the c-pawn."],
+        ["a4", "Prevent an easy ...b5 to hold c4."],
+        ["Bf5", "Develop the bishop outside the future pawn chain."],
+        ["e3", "Open the f1 bishop toward c4."],
+        ["e6", "Support the center and open the f8 bishop."],
+        ["Bxc4", "Recover the pawn with development."],
+        ["Bb4", "Pin the c3 knight and increase central pressure."],
+        ["O-O", "Secure White's king."],
+        ["O-O", "Complete Black's king safety."]
+      ]
+    },
+    {
+      "id": "slav-exchange", "name": "Exchange Variation", "key_ply": 6,
+      "white_plan": "Develop actively, control the open c-file, and look for useful piece imbalances despite the symmetrical pawns.",
+      "black_plan": "Develop freely outside the pawn chain and contest the c-file. Avoid passivity just because the structure is symmetrical.",
+      "caution": "A symmetrical pawn structure does not remove tactical possibilities. An unprotected piece or a lost tempo can still decide the game.",
+      "question": "Which file becomes open after cxd5 cxd5?",
+      "answer": "The c-file opens for both sides, making rook placement and control of entry squares important.",
+      "continuation": [
+        ["cxd5", "Exchange the c-pawn for Black's d-pawn."],
+        ["cxd5", "Recapture and open the c-file."],
+        ["Nc3", "Develop and pressure d5."],
+        ["Nf6", "Develop and defend d5."],
+        ["Nf3", "Develop and support d4."],
+        ["Nc6", "Develop with pressure on d4."],
+        ["Bf4", "Develop the bishop outside the pawn chain."],
+        ["Bf5", "Develop actively before ...e6."],
+        ["e3", "Open the f1 bishop."],
+        ["e6", "Complete the central support structure."],
+        ["Bd3", "Challenge Black's active bishop."],
+        ["Bxd3", "Exchange bishops."],
+        ["Qxd3", "Recapture and connect development with central control."]
+      ]
+    }
+  ]
+}

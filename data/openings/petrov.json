@@ -1,0 +1,54 @@
+{
+  "version": 1, "family": "Petrov Defense",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["e4", "Claim central space."],
+    ["e5", "Match White in the center."],
+    ["Nf3", "Attack e5 while developing."],
+    ["Nf6", "Counterattack e4 rather than directly defending e5."]
+  ],
+  "lessons": [
+    {
+      "id": "petrov-classical", "name": "Classical development", "key_ply": 9,
+      "white_plan": "Establish d4, develop with Bd3, and castle. Use activity to pressure Black's central knight.",
+      "black_plan": "Drive White's knight back before recovering e4, then support the active knight with ...d5.",
+      "caution": "After 3.Nxe5, Black should not mechanically copy with 3...Nxe4?; 4.Qe2 creates tactical problems. The route first uses ...d6.",
+      "question": "Why insert ...d6 before taking e4?",
+      "answer": "It drives White's knight away from e5 and avoids the tactical pressure of Qe2 against a copied ...Nxe4.",
+      "continuation": [
+        ["Nxe5", "Capture e5 and invite Black's central counterplay."],
+        ["d6", "Drive the knight back before taking e4."],
+        ["Nf3", "Retreat to a safe developing square."],
+        ["Nxe4", "Recover the pawn with an active knight."],
+        ["d4", "Claim space and open the c1 bishop."],
+        ["d5", "Support the knight and contest the center."],
+        ["Bd3", "Develop and aim toward h7."],
+        ["Be7", "Prepare castling."],
+        ["O-O", "Secure the king and prepare rook activity."],
+        ["O-O", "Complete king safety."]
+      ]
+    },
+    {
+      "id": "petrov-nimzowitsch", "name": "Nimzowitsch — 5.Nc3", "key_ply": 9,
+      "white_plan": "Challenge the e4 knight with Nc3, accept doubled pawns for open lines, and develop the bishops rapidly.",
+      "black_plan": "Exchange the active knight when useful, then develop solidly and challenge the center without falling behind in king safety.",
+      "caution": "Doubled c-pawns are a structural cost, but White gets open diagonals. Judge the activity of the pieces as well as the pawn count.",
+      "question": "What does White gain from dxc3 after ...Nxc3?",
+      "answer": "The recapture opens the d-file and diagonals for the bishops, supporting quick development despite the doubled pawns.",
+      "continuation": [
+        ["Nxe5", "Capture the e-pawn."],
+        ["d6", "Attack the advanced knight."],
+        ["Nf3", "Retreat the knight."],
+        ["Nxe4", "Recover the central pawn."],
+        ["Nc3", "Challenge the e4 knight directly."],
+        ["Nxc3", "Exchange knights and change White's pawn structure."],
+        ["dxc3", "Open lines for the bishops and queen."],
+        ["Be7", "Prepare castling."],
+        ["Be3", "Develop toward the center."],
+        ["O-O", "Secure the king."],
+        ["Qd2", "Connect the queen and bishop and prepare queenside castling."],
+        ["Nd7", "Develop the remaining knight toward central squares."]
+      ]
+    }
+  ]
+}

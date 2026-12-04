@@ -1,0 +1,52 @@
+{
+  "version": 1, "family": "Nimzo-Indian Defense",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["d4", "Occupy the center."],
+    ["Nf6", "Develop and control e4."],
+    ["c4", "Gain central space."],
+    ["e6", "Open the f8 bishop and prepare central play."],
+    ["Nc3", "Support an eventual e4."],
+    ["Bb4", "Pin the knight and restrain e4."]
+  ],
+  "lessons": [
+    {
+      "id": "nimzo-rubinstein", "name": "Rubinstein — 4.e3", "key_ply": 7,
+      "white_plan": "Develop solidly, support the center, and seek the bishop pair without letting structural weaknesses become fixed targets.",
+      "black_plan": "Use the pin to control e4 and challenge d4 with ...d5 and ...c5. Decide when exchanging on c3 is worthwhile.",
+      "caution": "Winning the bishop pair may cost doubled c-pawns. Assess whether the bishops have open lines before treating the exchange as an automatic gain.",
+      "question": "Why is the pin on c3 important for central control?",
+      "answer": "The pinned knight cannot freely support e4 or capture in the center while the king remains on e1.",
+      "continuation": [
+        ["e3", "Support d4 and open the f1 bishop."],
+        ["O-O", "Secure the king."],
+        ["Bd3", "Develop toward the kingside."],
+        ["d5", "Challenge the center."],
+        ["Nf3", "Develop and support d4."],
+        ["c5", "Increase pressure on White's pawn center."],
+        ["O-O", "Secure the king and remove the absolute pin on c3."],
+        ["Nc6", "Develop with additional central pressure."]
+      ]
+    },
+    {
+      "id": "nimzo-classical", "name": "Classical — 4.Qc2", "key_ply": 7,
+      "white_plan": "Use Qc2 to support e4 and recapture on c3 with the queen if needed, preserving the pawn structure.",
+      "black_plan": "Exploit the time White spends on the queen with rapid development and a central break.",
+      "caution": "Qc2 protects the pawn structure but is not a developing move for a minor piece. White must avoid falling too far behind.",
+      "question": "How does Qc2 change the consequences of ...Bxc3?",
+      "answer": "White can recapture with the queen rather than the b-pawn, avoiding doubled c-pawns.",
+      "continuation": [
+        ["Qc2", "Support e4 and prepare a queen recapture on c3."],
+        ["O-O", "Secure the king."],
+        ["a3", "Ask the bishop to exchange or retreat."],
+        ["Bxc3+", "Exchange bishop for knight and check the king."],
+        ["Qxc3", "Recapture without damaging the pawn structure."],
+        ["b6", "Prepare a queenside fianchetto."],
+        ["Bg5", "Develop actively with a pin on f6."],
+        ["Bb7", "Develop the bishop toward the center."],
+        ["e3", "Open the remaining bishop and support d4."],
+        ["d6", "Control e5 and complete central preparation."]
+      ]
+    }
+  ]
+}

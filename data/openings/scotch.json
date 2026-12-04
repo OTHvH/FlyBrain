@@ -1,0 +1,52 @@
+{
+  "version": 1, "family": "Scotch Game",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["e4", "Claim central space and open the king's bishop."],
+    ["e5", "Occupy the center in reply."],
+    ["Nf3", "Attack e5 while developing."],
+    ["Nc6", "Defend e5 with a developing move."],
+    ["d4", "Challenge the center immediately."],
+    ["exd4", "Resolve the pawn tension."],
+    ["Nxd4", "Recapture with an active central knight."]
+  ],
+  "lessons": [
+    {
+      "id": "scotch-classical", "name": "Classical — ...Bc5", "key_ply": 8,
+      "white_plan": "Support the d4 knight, develop the bishops, and castle. Use open lines without letting the queen become a target.",
+      "black_plan": "Attack the centralized knight with ...Bc5 and the queen, then finish development and castle.",
+      "caution": "The d4 knight is active but can be attacked several times. Count its defenders before making unrelated pawn moves.",
+      "question": "Why does White play Be3 in response to ...Bc5?",
+      "answer": "Be3 develops a piece while reinforcing d4, meeting Black's pressure without retreating the central knight.",
+      "continuation": [
+        ["Bc5", "Develop with pressure on the knight on d4."],
+        ["Be3", "Support d4 and develop the bishop."],
+        ["Qf6", "Add pressure to d4 and toward f2."],
+        ["c3", "Reinforce d4 with a pawn."],
+        ["Nge7", "Develop without blocking the queen's diagonal."],
+        ["Bc4", "Develop toward f7 and prepare castling."],
+        ["O-O", "Secure the king before central play."],
+        ["O-O", "Complete king safety while keeping the center supported."]
+      ]
+    },
+    {
+      "id": "scotch-schmidt", "name": "Schmidt — ...Nf6", "key_ply": 8,
+      "white_plan": "Resolve the knight tension, develop with Bd3, and castle. Support e4 as Black pressures it.",
+      "black_plan": "Attack e4 with ...Nf6, accept the changed pawn structure, and use ...d5 to gain active central play.",
+      "caution": "After Nxc6 bxc6, Black's doubled pawns also open the b-file and help support ...d5. Structure alone does not decide the position.",
+      "question": "What useful central break does ...bxc6 help Black prepare?",
+      "answer": "The pawn on c6 supports ...d5, allowing Black to challenge e4 and free the light-squared bishop.",
+      "continuation": [
+        ["Nf6", "Develop with an attack on e4."],
+        ["Nxc6", "Exchange central knights and alter Black's pawn structure."],
+        ["bxc6", "Recapture and reinforce a future ...d5."],
+        ["Bd3", "Defend e4 while developing."],
+        ["d5", "Challenge the center and free the c8 bishop."],
+        ["exd5", "Resolve the central tension."],
+        ["cxd5", "Recapture with a central pawn presence."],
+        ["O-O", "Secure the king before making use of the open lines."],
+        ["Be7", "Prepare castling and complete kingside development."]
+      ]
+    }
+  ]
+}

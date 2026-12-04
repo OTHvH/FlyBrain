@@ -1,0 +1,57 @@
+{
+  "version": 1, "family": "Grünfeld Defense",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["d4", "Occupy the center."],
+    ["Nf6", "Develop and control e4."],
+    ["c4", "Gain central space."],
+    ["g6", "Prepare a kingside fianchetto."],
+    ["Nc3", "Support the center."],
+    ["d5", "Challenge White's center immediately: the Grünfeld."]
+  ],
+  "lessons": [
+    {
+      "id": "grunfeld-exchange", "name": "Exchange Variation", "key_ply": 7,
+      "white_plan": "Build and support the broad d4-e4 center. Develop quickly enough that Black cannot undermine it for free.",
+      "black_plan": "Allow the big pawn center, then attack it with ...c5, ...Bg7, and pressure on d4.",
+      "caution": "White's impressive center is also a target. Advancing pawns without enough piece support can leave them vulnerable.",
+      "question": "Why does Black exchange the knight on c3?",
+      "answer": "It draws White's b-pawn into the center, creating a large pawn formation that Black plans to attack with pieces and pawn breaks.",
+      "continuation": [
+        ["cxd5", "Exchange on d5 and invite a knight recapture."],
+        ["Nxd5", "Recapture with an active knight."],
+        ["e4", "Gain space and attack the knight."],
+        ["Nxc3", "Exchange knights and reshape White's center."],
+        ["bxc3", "Recapture and reinforce d4."],
+        ["Bg7", "Aim the bishop at d4."],
+        ["Nf3", "Develop and support the center."],
+        ["c5", "Attack d4 from the flank."],
+        ["Be3", "Develop and reinforce d4."],
+        ["Qa5", "Increase pressure on the queenside and center."],
+        ["Qd2", "Support c3 and connect the queen with central defense."]
+      ]
+    },
+    {
+      "id": "grunfeld-russian", "name": "Russian System — Qb3", "key_ply": 9,
+      "white_plan": "Use the queen to pressure d5, establish e4, and complete development before the exposed queen becomes a target.",
+      "black_plan": "Resolve the center, develop quickly, and seek active piece play against White's central pawns.",
+      "caution": "The queen helps create a large center, but moving it early can give Black development tempi. Keep an eye on attacks against it.",
+      "question": "What is White trying to achieve with Qb3 and Qxc4?",
+      "answer": "White pressures d5 and recaptures on c4 with the queen, keeping the pawns available to build a d4-e4 center.",
+      "continuation": [
+        ["Nf3", "Develop and support d4."],
+        ["Bg7", "Develop the long-diagonal bishop."],
+        ["Qb3", "Pressure d5 and b7."],
+        ["dxc4", "Resolve the tension and attack the queen's diagonal."],
+        ["Qxc4", "Recapture without moving another pawn."],
+        ["O-O", "Secure the king."],
+        ["e4", "Build a broad center."],
+        ["a6", "Prepare queenside expansion."],
+        ["Be2", "Develop and prepare castling."],
+        ["b5", "Gain space and attack the queen."],
+        ["Qb3", "Retreat while retaining central influence."],
+        ["c5", "Challenge the center."]
+      ]
+    }
+  ]
+}

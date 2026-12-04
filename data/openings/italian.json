@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "family": "Italian Game",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["e4", "Occupy the center and open lines for the king's bishop."],
+    ["e5", "Match White's central presence."],
+    ["Nf3", "Develop with an attack on e5."],
+    ["Nc6", "Defend e5 while developing."],
+    ["Bc4", "Aim the bishop at f7 and prepare castling."]
+  ],
+  "lessons": [
+    {
+      "id": "italian-pianissimo", "name": "Giuoco Pianissimo", "key_ply": 7,
+      "white_plan": "Support e4 with d3, castle, and prepare a later d4 with c3. Improve the knights before committing to an attack.",
+      "black_plan": "Develop the bishop actively on c5, support e5 with d6, and prepare a well-timed ...d5 break.",
+      "caution": "Pressure on f7 is useful, but a bishop attack alone does not win it. Finish development instead of chasing an early mating pattern.",
+      "question": "Why prepare d4 rather than push it immediately in this quiet setup?",
+      "answer": "White first secures the king and supports the center. The timing of d4 depends on whether the pieces can handle the resulting exchanges.",
+      "continuation": [
+        ["Bc5", "Develop toward f2 and enter the classical Italian setup."],
+        ["d3", "Reinforce e4 and open the c1 bishop's diagonal."],
+        ["Nf6", "Develop with pressure on e4."],
+        ["c3", "Prepare d4 and give the bishop a retreat on c2."],
+        ["d6", "Support e5 and release the c8 bishop."],
+        ["O-O", "Secure the king before opening the center."],
+        ["O-O", "Complete king safety before choosing a central break."],
+        ["Re1", "Support e4 and prepare the rook for central play."],
+        ["a6", "Make a retreat on a7 for the c5 bishop."]
+      ]
+    },
+    {
+      "id": "italian-two-knights", "name": "Two Knights — quiet d3", "key_ply": 6,
+      "white_plan": "Meet pressure on e4 with d3, castle, and build a supported center with c3. Keep the bishop active on the f7 diagonal.",
+      "black_plan": "Use ...Nf6 to challenge the center, then develop the bishop and secure the king. Seek ...d5 when it is adequately supported.",
+      "caution": "The sharp 4.Ng5 branches require separate calculation. This route deliberately chooses 4.d3 and a quieter development scheme.",
+      "question": "What immediate threat does 3...Nf6 create?",
+      "answer": "The knight attacks e4. White answers by supporting the pawn with d3 rather than entering the tactical Ng5 variations.",
+      "continuation": [
+        ["Nf6", "Attack e4 before developing the king's bishop."],
+        ["d3", "Defend e4 and open the c1 bishop."],
+        ["Be7", "Prepare castling with a compact bishop placement."],
+        ["O-O", "Secure the king."],
+        ["O-O", "Bring the king to safety."],
+        ["Re1", "Reinforce the central pawn."],
+        ["d6", "Support e5 and open the other bishop's diagonal."],
+        ["c3", "Prepare d4 without rushing the central confrontation."],
+        ["Na5", "Challenge the active bishop and seek the bishop pair."],
+        ["Bb3", "Preserve the bishop and its diagonal."]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "family": "Ruy López",
+  "credit": "FlyChess original instructional annotations. Standard chess move sequences; eight representative study routes, not an exhaustive taxonomy.",
+  "common": [
+    ["e4", "Occupy the center and open lines for the queen and king's bishop."],
+    ["e5", "Meet White in the center and open lines for Black's pieces."],
+    ["Nf3", "Develop with pressure on e5 while preparing kingside castling."],
+    ["Nc6", "Develop a knight and defend the e5 pawn."],
+    ["Bb5", "Develop the bishop and pressure the knight defending e5. This does not yet win the pawn."]
+  ],
+  "lessons": [
+    {
+      "id": "ruy-berlin", "name": "Berlin Defense", "key_ply": 6,
+      "white_plan": "Castle, use central space, and meet the attack on e4 actively. In the endgame route, exploit the kingside pawn majority.",
+      "black_plan": "Develop with ...Nf6 and pressure e4. In this representative endgame line, use the bishop pair and activate the king once the queens leave.",
+      "caution": "After 4.O-O Nxe4, White has active play rather than a lost pawn. This route reaches a queenless position; 4.d3 is a different approach.",
+      "question": "At the final position, why can Black tolerate losing castling rights?",
+      "answer": "The queens are off, reducing immediate king danger. Black can activate the king and use the bishop pair, though development still matters.",
+      "continuation": [
+        ["Nf6", "Attack e4 while developing: the defining Berlin move."],
+        ["O-O", "Secure the king before resolving the pressure on e4."],
+        ["Nxe4", "Take the central pawn; White can regain material through active central play."],
+        ["d4", "Challenge e5 and open the center while Black's king remains uncastled."],
+        ["Nd6", "Attack the b5 bishop and move the knight away from central exchanges."],
+        ["Bxc6", "Exchange bishop for knight, changing Black's pawn structure."],
+        ["dxc6", "Recapture and open the d-file, retaining the bishop pair."],
+        ["dxe5", "Regain a pawn and drive the central play forward."],
+        ["Nf5", "Place the knight on an active square without blocking the d-file."],
+        ["Qxd8+", "Trade queens through the open d-file."],
+        ["Kxd8", "Recapture with the king: the characteristic Berlin endgame begins."]
+      ]
+    },
+    {
+      "id": "ruy-classical", "name": "Classical / Cordel Defense", "key_ply": 6,
+      "white_plan": "Prepare d4 with c3, castle, and build a center while watching the bishop's pressure on f2.",
+      "black_plan": "Develop the bishop actively on c5, castle, and respond to d4 by resolving central tension or retreating the bishop.",
+      "caution": "The bishop on c5 points at f2. Central expansion should be combined with king safety, not a series of unsupported pawn pushes.",
+      "question": "Why does White play c3 before d4 in this route?",
+      "answer": "The c-pawn supports d4 and can recapture there, helping White build a two-pawn center after ...exd4.",
+      "continuation": [
+        ["Bc5", "Develop actively toward f2: the defining Classical/Cordel move."],
+        ["c3", "Prepare d4 with pawn support."],
+        ["Nf6", "Develop and put pressure on e4."],
+        ["O-O", "Secure the king before expanding the center."],
+        ["O-O", "Bring the king to safety and connect future rook play."],
+        ["d4", "Strike in the center and attack the bishop on c5."],
+        ["exd4", "Resolve the central tension by capturing on d4."],
+        ["cxd4", "Recapture with the supporting pawn and gain central space."],
+        ["Bb6", "Preserve the bishop on the diagonal toward White's king."]
+      ]
+    },
+    {
+      "id": "ruy-schliemann", "name": "Schliemann Defense", "key_ply": 6,
+      "white_plan": "In this quiet response, reinforce e4 with d3, develop, and castle before exploiting Black's loosened kingside.",
+      "black_plan": "Challenge e4 immediately with ...f5, seek active development, and avoid leaving the king exposed after opening the f-file.",
+      "caution": "An early ...f5 weakens Black's king as well as challenging the center. This lesson uses 4.d3; sharp 4.Nc3 lines need separate study.",
+      "question": "What is the trade-off behind Black's early ...f5?",
+      "answer": "It attacks White's center and may open the f-file, but spends a development tempo and weakens the king's shelter.",
+      "continuation": [
+        ["f5", "Challenge the e4 pawn immediately, accepting kingside weaknesses."],
+        ["d3", "Support e4 and open the c1 bishop's diagonal."],
+        ["Nf6", "Develop and add pressure to e4."],
+        ["O-O", "Castle before the position opens."],
+        ["Bc5", "Develop the bishop toward f2 and prepare castling."],
+        ["Nc3", "Bring another piece into the center."],
+        ["d6", "Support e5 and release the c8 bishop."],
+        ["Be3", "Develop the remaining bishop and challenge the c5 bishop."],
+        ["Bb6", "Keep the bishop on its active diagonal rather than exchanging immediately."]
+      ]
+    },
+    {
+      "id": "ruy-steinitz", "name": "Steinitz Defense", "key_ply": 6,
+      "white_plan": "Use d4 to claim central space, develop quickly, and make Black work to free the cramped position.",
+      "black_plan": "Support e5 with ...d6, break the pin with ...Bd7, complete development, then look for freeing central exchanges.",
+      "caution": "A solid pawn chain can restrict Black's pieces. Black should not confuse defending e5 with postponing development indefinitely.",
+      "question": "Why does Black develop the bishop to d7?",
+      "answer": "It interposes on the b5-e8 diagonal, removing the knight's pin to the king and helping Black coordinate the defense.",
+      "continuation": [
+        ["d6", "Reinforce e5, accepting a compact position."],
+        ["d4", "Claim space and challenge Black's center."],
+        ["Bd7", "Break the pin on c6 and develop the bishop."],
+        ["Nc3", "Develop and reinforce central control."],
+        ["Nf6", "Develop with pressure on e4."],
+        ["O-O", "Secure the king before central exchanges."],
+        ["Be7", "Prepare castling without disturbing the pawn structure."],
+        ["Re1", "Support e4 and bring the rook toward the center."],
+        ["exd4", "Release the tension before castling; holding e5 too long can allow tactical pressure on the e-file."],
+        ["Nxd4", "Centralize the knight on recapturing."],
+        ["O-O", "Finish king safety after resolving the central tension."]
+      ]
+    },
+    {
+      "id": "ruy-modern-steinitz", "name": "Modern Steinitz Defense", "key_ply": 8,
+      "white_plan": "Keep the bishop with Ba4, prepare d4 using c3, and maintain central space while completing development.",
+      "black_plan": "Ask the bishop its intentions with ...a6, support e5 with ...d6, unpin with ...Bd7, and develop behind the center.",
+      "caution": "The insertion of ...a6 and Ba4 creates different tactics from the old Steinitz. Pawn breaks still need concrete calculation.",
+      "question": "What did ...a6 change compared with the Steinitz Defense?",
+      "answer": "It pushed the bishop to a4 and prepared a possible ...b5 expansion. The bishop's location changes tactical possibilities around c6.",
+      "continuation": [
+        ["a6", "Ask White to retreat the bishop or exchange on c6."],
+        ["Ba4", "Preserve the bishop and maintain pressure along the diagonal."],
+        ["d6", "Support e5: the Modern Steinitz setup."],
+        ["c3", "Prepare a supported d4 advance."],
+        ["Bd7", "Break the pin on the c6 knight."],
+        ["d4", "Build a broad center."],
+        ["Nf6", "Develop and challenge e4."],
+        ["O-O", "Secure the king."],
+        ["Be7", "Develop the bishop and prepare castling."],
+        ["Re1", "Add support to e4."],
+        ["O-O", "Complete king safety before deciding how to challenge White's center."]
+      ]
+    },
+    {
+      "id": "ruy-exchange", "name": "Exchange Variation", "key_ply": 8,
+      "white_plan": "Trade the bishop for structural targets, develop, and consider favorable pawn endings only after checking the actual position.",
+      "black_plan": "Use the bishop pair and active pieces to compensate for doubled c-pawns. Defend e5 and avoid passive exchanges.",
+      "caution": "After 4.Bxc6 dxc6, 5.Nxe5? Qd4 attacks the knight and e4, regaining the pawn. Doubled pawns do not automatically mean a winning endgame.",
+      "question": "Why is e5 not simply a free pawn after the exchange on c6?",
+      "answer": "After 5.Nxe5, ...Qd4 attacks the knight and e4. Black can recover material with active queen play.",
+      "continuation": [
+        ["a6", "Challenge the bishop."],
+        ["Bxc6", "Exchange bishop for knight to change Black's pawn structure."],
+        ["dxc6", "Recapture with the d-pawn, opening lines for the queen and bishop."],
+        ["O-O", "Secure the king rather than rushing to take e5."],
+        ["f6", "Support e5 firmly, while accepting some dark-square weaknesses."],
+        ["d4", "Challenge the center and open lines for development."],
+        ["exd4", "Release the tension in the center."],
+        ["Nxd4", "Centralize the knight on the recapture."],
+        ["c5", "Gain a tempo against the knight and mobilize a doubled pawn."],
+        ["Nb3", "Retreat the knight while keeping pressure on the queenside."],
+        ["Qxd1", "Exchange queens through the open d-file."],
+        ["Rxd1", "Activate the rook on recapturing; the structural middlegame begins."]
+      ]
+    },
+    {
+      "id": "ruy-open", "name": "Open Defense", "key_ply": 10,
+      "white_plan": "Castle, challenge the center with d4, and use the e5 pawn and active pieces to pressure Black's position.",
+      "black_plan": "Take e4 with the knight, then support active central play with ...b5 and ...d5 instead of trying to hold an extra pawn passively.",
+      "caution": "The Open Defense involves concrete central tactics. White's d4 and Black's ...d5 are essential to this representative line.",
+      "question": "Why does Black strike with ...d5 rather than just defend the extra pawn?",
+      "answer": "The break opens lines for Black's pieces and contests the center. Passive defense would let White build pressure with a safer king.",
+      "continuation": [
+        ["a6", "Challenge the bishop and prepare queenside expansion."],
+        ["Ba4", "Keep the bishop."],
+        ["Nf6", "Develop with an attack on e4."],
+        ["O-O", "Castle, allowing active central play if Black takes e4."],
+        ["Nxe4", "Take the central pawn: the defining Open Defense choice."],
+        ["d4", "Open the center and challenge e5."],
+        ["b5", "Gain space and drive the bishop from a4."],
+        ["Bb3", "Retreat onto a useful diagonal."],
+        ["d5", "Challenge White's center and free the c8 bishop."],
+        ["dxe5", "Regain the pawn and establish an advanced central pawn."],
+        ["Be6", "Develop and support d5."],
+        ["c3", "Control d4 and prepare flexible development of the queenside."],
+        ["Be7", "Prepare castling to finish development."]
+      ]
+    },
+    {
+      "id": "ruy-closed", "name": "Closed Defense", "key_ply": 10,
+      "white_plan": "Preserve the bishop, support e4 with Re1, prepare d4 with c3, and improve pieces before committing to an attack.",
+      "black_plan": "Develop with ...Be7, gain queenside space with ...b5, support the center with ...d6, and prepare a well-timed ...d5 break.",
+      "caution": "The Closed Ruy López is a family of many branches. This introductory route stops before choosing Chigorin, Breyer, or other deeper systems.",
+      "question": "What jobs do Re1 and c3 perform before White plays d4?",
+      "answer": "Re1 reinforces e4, while c3 supports d4 and gives the bishop a retreat to c2. These moves prepare a stable center.",
+      "continuation": [
+        ["a6", "Ask the bishop to retreat or exchange."],
+        ["Ba4", "Preserve the bishop's long-term activity."],
+        ["Nf6", "Develop and attack e4."],
+        ["O-O", "Secure the king."],
+        ["Be7", "Prepare castling: the defining Closed Defense choice in this route."],
+        ["Re1", "Reinforce e4 before building the center."],
+        ["b5", "Gain queenside space and attack the bishop."],
+        ["Bb3", "Keep the bishop on an active diagonal."],
+        ["d6", "Support e5 and release the c8 bishop."],
+        ["c3", "Prepare d4 and create a retreat square on c2 for the bishop."],
+        ["O-O", "Secure the king before central action."],
+        ["h3", "Prevent ...Bg4 from pinning the f3 knight after d4."]
+      ]
+    }
+  ]
+}

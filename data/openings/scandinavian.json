@@ -1,0 +1,53 @@
+{
+  "version": 1, "family": "Scandinavian Defense",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["e4", "Claim central space."],
+    ["d5", "Challenge e4 immediately."],
+    ["exd5", "Capture the challenging pawn."]
+  ],
+  "lessons": [
+    {
+      "id": "scandinavian-qa5", "name": "Main line — ...Qa5", "key_ply": 6,
+      "white_plan": "Develop with tempo against the queen, occupy d4, and castle. Use the lead in development without overextending.",
+      "black_plan": "Retreat the queen to a5, develop the light-squared bishop actively, and build a solid ...c6/...e6 structure.",
+      "caution": "White can gain time by attacking the queen, but should choose developing attacks rather than chase it with repeated pawn moves.",
+      "question": "Why is Nc3 especially useful after ...Qxd5?",
+      "answer": "It develops a knight and attacks the queen at the same time, gaining a tempo for development.",
+      "continuation": [
+        ["Qxd5", "Recover the pawn with the queen."],
+        ["Nc3", "Develop with an attack on the queen."],
+        ["Qa5", "Retreat to an active square away from the knight."],
+        ["d4", "Occupy the center."],
+        ["Nf6", "Develop and control central squares."],
+        ["Nf3", "Develop and prepare king safety."],
+        ["c6", "Support d5 and provide the queen a retreat to c7."],
+        ["Bc4", "Develop toward f7."],
+        ["Bf5", "Develop the bishop before playing ...e6."],
+        ["Bd2", "Develop while looking toward the queen on a5."],
+        ["e6", "Open the f8 bishop and support the center."]
+      ]
+    },
+    {
+      "id": "scandinavian-modern", "name": "Modern — ...Nf6", "key_ply": 4,
+      "white_plan": "Occupy d4, develop quickly, and make Black work to recover the pawn without losing time.",
+      "black_plan": "Develop first with ...Nf6, recover d5 with the knight, and challenge the center with ...c6.",
+      "caution": "Trying to hold the d5 pawn indefinitely can cost White development. A healthy center is often more useful than defending an extra pawn at all costs.",
+      "question": "How does ...Nf6 avoid the queen-tempo problem of ...Qxd5?",
+      "answer": "Black develops a knight first and aims to recapture on d5 with it, so Nc3 does not chase an early queen.",
+      "continuation": [
+        ["Nf6", "Develop before recovering the pawn."],
+        ["d4", "Build central presence."],
+        ["Nxd5", "Recover the pawn with the knight."],
+        ["Nf3", "Develop and support d4."],
+        ["g6", "Prepare a kingside fianchetto."],
+        ["c4", "Gain space and attack the central knight."],
+        ["Nb6", "Retreat while keeping pressure on the queenside."],
+        ["Nc3", "Develop and control d5."],
+        ["Bg7", "Place the bishop on the long diagonal."],
+        ["Be2", "Prepare castling."],
+        ["O-O", "Secure the king."]
+      ]
+    }
+  ]
+}

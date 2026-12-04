@@ -1,0 +1,52 @@
+{
+  "version": 1, "family": "King's Indian Defense",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["d4", "Occupy the center."],
+    ["Nf6", "Develop and control e4."],
+    ["c4", "Gain central and queenside space."],
+    ["g6", "Prepare the king's bishop's fianchetto."],
+    ["Nc3", "Support a broad pawn center."],
+    ["Bg7", "Pressure the long diagonal."],
+    ["e4", "Build a large central pawn formation."],
+    ["d6", "Prepare to challenge the center with ...e5."]
+  ],
+  "lessons": [
+    {
+      "id": "kings-indian-classical", "name": "Classical — closed center", "key_ply": 9,
+      "white_plan": "Use the space advantage and seek queenside play after closing the center. Keep an eye on Black's kingside breaks.",
+      "black_plan": "Challenge the center with ...e5, then prepare kingside play with ...f5 if the center closes.",
+      "caution": "A closed center often leads to attacks on opposite wings. Neither side can ignore the opponent's pawn breaks.",
+      "question": "After d5 closes the center, where does Black often seek counterplay?",
+      "answer": "On the kingside, commonly with a prepared ...f5. White often uses the space advantage for queenside play.",
+      "continuation": [
+        ["Nf3", "Develop and reinforce the center."],
+        ["O-O", "Secure the king before challenging the center."],
+        ["Be2", "Prepare castling."],
+        ["e5", "Challenge White's d4 pawn."],
+        ["O-O", "Secure White's king."],
+        ["Nc6", "Develop with pressure on d4."],
+        ["d5", "Close the center and gain space."],
+        ["Ne7", "Retreat toward future kingside play."]
+      ]
+    },
+    {
+      "id": "kings-indian-saemisch", "name": "Sämisch Variation", "key_ply": 9,
+      "white_plan": "Reinforce e4 with f3, develop the bishops, and keep the choice of castling side open while watching Black's breaks.",
+      "black_plan": "Pressure the center with ...c5 or ...e5 before White consolidates. Use development to challenge the broad pawn formation.",
+      "caution": "The f3 pawn supports e4 but takes the natural f3 square away from the knight. White needs a development plan for it.",
+      "question": "What is the trade-off in playing f3?",
+      "answer": "It strongly supports e4 and may help a kingside pawn advance, but restricts the g1 knight and spends a development tempo.",
+      "continuation": [
+        ["f3", "Reinforce e4 and prepare a flexible kingside setup."],
+        ["O-O", "Secure the king."],
+        ["Be3", "Develop and support d4."],
+        ["Nc6", "Develop with central pressure."],
+        ["Nge2", "Develop the knight now that f3 is occupied."],
+        ["a6", "Prepare queenside expansion."],
+        ["Qd2", "Connect queen and bishop and keep castling options open."],
+        ["Rb8", "Support a future ...b5 challenge on the queenside."]
+      ]
+    }
+  ]
+}

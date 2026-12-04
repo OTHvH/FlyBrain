@@ -186,8 +186,10 @@ def test_game_end_records_once_after_rating_update(game_app, tmp_path, score, co
         "fly_elo_before": 1150, "fly_elo_after": new_fly,
         "elo_change": new_player - 1200,
         "move_count": 0 if score == .5 else 4,
+        "ply_count": 0 if score == .5 else 4,
         "opening": "—",
         "played_as": "white" if color else "black",
+        **app.game_record(score),
     }
     assert entry["timestamp"].endswith("Z")
     assert datetime.datetime.fromisoformat(entry["timestamp"].replace("Z", "+00:00")).utcoffset() == datetime.timedelta(0)
@@ -249,7 +251,7 @@ def test_history_window_reloads_disk_and_displays_tagged_entries(headless_ui):
     headless_ui.window.geometry.assert_called_with("600x420")
     headless_ui.text.insert.assert_called_once_with(
         gui.tk.END,
-        "#1  2026-01-01  White  Loss  (checkmate)  1200→1168 (-32)  34 moves  Sicilian Defense\n",
+        "#1  2026-01-01  White  Loss  (checkmate)  1200→1168 (-32)  34 half-moves  Sicilian Defense\n",
         ("loss_tag",),
     )
     headless_ui.text.configure.assert_called_with(state=gui.tk.DISABLED)

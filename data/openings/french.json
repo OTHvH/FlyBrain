@@ -1,0 +1,71 @@
+{
+  "version": 1, "family": "French Defense",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["e4", "Claim central space."],
+    ["e6", "Prepare ...d5 while opening the king's bishop."],
+    ["d4", "Occupy the center with two pawns."],
+    ["d5", "Challenge e4 directly."]
+  ],
+  "lessons": [
+    {
+      "id": "french-advance", "name": "Advance Variation", "key_ply": 5,
+      "white_plan": "Support the d4-e5 pawn chain, develop behind it, and use the extra kingside space.",
+      "black_plan": "Attack the base of White's chain with ...c5 and pressure d4. Consider ...f6 later when development supports it.",
+      "caution": "White's space advantage depends on holding the pawn chain together. Ignoring repeated attacks on d4 can collapse the center.",
+      "question": "Why does Black attack d4 rather than simply chase the e5 pawn?",
+      "answer": "The d4 pawn supports e5. Undermining the base can weaken the whole chain and free Black's pieces.",
+      "continuation": [
+        ["e5", "Gain space and close the central pawn structure."],
+        ["c5", "Attack the base of White's pawn chain."],
+        ["c3", "Reinforce d4."],
+        ["Nc6", "Add pressure to d4."],
+        ["Nf3", "Develop and support d4."],
+        ["Qb6", "Attack d4 and b2."],
+        ["a3", "Prepare queenside space with b4 when appropriate."],
+        ["Nh6", "Develop toward f5 without blocking the queen's pressure."],
+        ["b4", "Gain queenside space and challenge the c5 pawn."],
+        ["cxd4", "Exchange on d4 before White consolidates."],
+        ["cxd4", "Restore the central pawn chain."]
+      ]
+    },
+    {
+      "id": "french-exchange", "name": "Exchange Variation", "key_ply": 6,
+      "white_plan": "Develop efficiently, castle, and use piece activity to create imbalances in a symmetrical pawn structure.",
+      "black_plan": "Develop naturally and contest the open e-file. Symmetry does not require copying every move.",
+      "caution": "Exchanging central pawns does not force a draw. Development, king safety, and control of the open file still matter.",
+      "question": "Which central file opens after the exchange on d5?",
+      "answer": "The e-file opens because both e-pawns leave it. Rooks can later contest that file.",
+      "continuation": [
+        ["exd5", "Resolve the central tension."],
+        ["exd5", "Recapture and establish a symmetrical pawn structure."],
+        ["Nf3", "Develop and control e5."],
+        ["Nf6", "Develop and control e4."],
+        ["Bd3", "Develop toward the kingside."],
+        ["Bd6", "Develop actively toward h2."],
+        ["O-O", "Secure the king."],
+        ["O-O", "Secure the king before rook play on the e-file."]
+      ]
+    },
+    {
+      "id": "french-classical", "name": "Classical — Steinitz setup", "key_ply": 6,
+      "white_plan": "Gain space with e5, support the center with f4, and develop the pieces behind the pawn chain.",
+      "black_plan": "Retreat the knight to d7 and challenge the center with ...c5. Pressure d4 before White completes a kingside attack.",
+      "caution": "Advancing f4 gives space but weakens squares around White's king. White still needs to develop and choose a safe king position.",
+      "question": "Why is d7 a useful retreat for Black's knight?",
+      "answer": "It supports ...c5 and can help pressure e5 later, fitting Black's plan of undermining the center.",
+      "continuation": [
+        ["Nc3", "Develop and defend e4."],
+        ["Nf6", "Attack e4: the Classical French."],
+        ["e5", "Gain space and drive the knight back."],
+        ["Nfd7", "Retreat while preparing to challenge White's center."],
+        ["f4", "Reinforce e5 and gain kingside space."],
+        ["c5", "Attack d4, the base of the chain."],
+        ["Nf3", "Develop and reinforce d4."],
+        ["Nc6", "Add pressure to d4."],
+        ["Be3", "Develop and support the center."],
+        ["Be7", "Prepare castling."]
+      ]
+    }
+  ]
+}

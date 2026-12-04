@@ -1,0 +1,55 @@
+{
+  "version": 1, "family": "Queen's Gambit",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["d4", "Occupy the center and open the c1 bishop."],
+    ["d5", "Match White's central presence."],
+    ["c4", "Challenge d5 with a flank pawn."]
+  ],
+  "lessons": [
+    {
+      "id": "queens-gambit-declined", "name": "Declined — Orthodox setup", "key_ply": 4,
+      "white_plan": "Maintain pressure on d5, develop actively, and use the c-file or central exchanges to create targets.",
+      "black_plan": "Support d5 with e6, develop and castle, then seek a freeing ...c5 or ...e5 break.",
+      "caution": "Black's c8 bishop can be restricted by e6. A solid center still needs a plan to activate the remaining pieces.",
+      "question": "What is the main cost of defending d5 with ...e6?",
+      "answer": "It blocks the c8 bishop's diagonal. Black must later free that bishop or develop it by another route.",
+      "continuation": [
+        ["e6", "Defend d5 while opening the f8 bishop."],
+        ["Nc3", "Develop with pressure on d5."],
+        ["Nf6", "Develop and reinforce d5."],
+        ["Bg5", "Pin the f6 knight and increase central pressure."],
+        ["Be7", "Break the pin's effect on the queen and prepare castling."],
+        ["e3", "Support d4 and open the f1 bishop."],
+        ["O-O", "Secure the king."],
+        ["Nf3", "Develop the second knight."],
+        ["Nbd7", "Prepare central breaks and support the other knight."],
+        ["Rc1", "Place a rook on the potentially open c-file."],
+        ["c6", "Reinforce d5 while preparing further development."]
+      ]
+    },
+    {
+      "id": "queens-gambit-accepted", "name": "Accepted — Classical setup", "key_ply": 4,
+      "white_plan": "Recover c4 through normal bishop development, castle, and use the central space advantage.",
+      "black_plan": "Accept the pawn temporarily, then develop and strike at d4 with ...c5 instead of clinging to the extra pawn.",
+      "caution": "Trying to hold c4 with several pawn moves can leave Black far behind in development. The gambit is often accepted to change the center, not to keep a pawn.",
+      "question": "How does e3 help White recover the gambit pawn?",
+      "answer": "It opens the f1 bishop's diagonal to c4, allowing the bishop to recapture while developing.",
+      "continuation": [
+        ["dxc4", "Accept the pawn and release the d5 tension."],
+        ["Nf3", "Develop and control e5."],
+        ["Nf6", "Develop and control e4."],
+        ["e3", "Open the f1 bishop toward c4."],
+        ["e6", "Prepare bishop development."],
+        ["Bxc4", "Recover the pawn while developing."],
+        ["c5", "Challenge White's center."],
+        ["O-O", "Secure the king."],
+        ["a6", "Prepare queenside expansion with ...b5."],
+        ["Qe2", "Support central play and clear d1 for a rook."],
+        ["b5", "Gain space and attack the bishop."],
+        ["Bb3", "Preserve the bishop on an active diagonal."],
+        ["Bb7", "Develop the remaining bishop toward the center."]
+      ]
+    }
+  ]
+}

@@ -5,6 +5,7 @@ checkpoints/
 data/*.csv
 data/*.feather
 data/*.pgn
+data/*.pgn.zst
 data/brain/*.npz
 data/flywire-v783/
 data/.flywire-stage-*/

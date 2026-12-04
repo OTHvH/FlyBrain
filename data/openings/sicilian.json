@@ -1,0 +1,101 @@
+{
+  "version": 1, "family": "Sicilian Defense",
+  "credit": "FlyChess original instructional annotations; standard opening sequences, representative study routes rather than exhaustive theory.",
+  "common": [
+    ["e4", "Occupy the center and open lines for development."],
+    ["c5", "Challenge d4 from the flank and create an asymmetric pawn structure."]
+  ],
+  "lessons": [
+    {
+      "id": "sicilian-najdorf", "name": "Najdorf — English Attack setup", "key_ply": 10,
+      "white_plan": "Develop actively, support e4, and consider queenside castling before a kingside pawn advance. Watch Black's queenside counterplay.",
+      "black_plan": "Use ...a6 to control b5, expand on the queenside, and challenge the center with ...e5 or a prepared ...d5.",
+      "caution": "Opposite-side attacks are not races won by pawn moves alone. Complete development and calculate threats to both kings.",
+      "question": "What useful square does ...a6 deny White's pieces?",
+      "answer": "It controls b5, restricting knight and bishop jumps, while preparing possible queenside expansion with ...b5.",
+      "continuation": [
+        ["Nf3", "Develop and prepare d4."],
+        ["d6", "Control e5 and prepare kingside development."],
+        ["d4", "Open the center."],
+        ["cxd4", "Exchange a flank pawn for White's central pawn."],
+        ["Nxd4", "Recapture with an active knight."],
+        ["Nf6", "Develop with pressure on e4."],
+        ["Nc3", "Defend e4 and develop."],
+        ["a6", "Control b5: the defining Najdorf move."],
+        ["Be3", "Develop and support the central knight."],
+        ["e5", "Gain space while accepting a long-term weakness on d5."],
+        ["Nb3", "Retreat the attacked knight."],
+        ["Be6", "Develop and control central squares."],
+        ["f3", "Reinforce e4 and support a possible kingside pawn expansion."],
+        ["Be7", "Prepare castling."]
+      ]
+    },
+    {
+      "id": "sicilian-dragon", "name": "Dragon — Classical setup", "key_ply": 10,
+      "white_plan": "Develop with Be2 and castle short. Use central control to limit the g7 bishop before choosing a plan.",
+      "black_plan": "Fianchetto the bishop on g7, pressure the long diagonal, and seek active play on the c-file or a timely ...d5.",
+      "caution": "This route uses kingside castling for White. The sharper Yugoslav Attack with opposite-side castling is a separate system.",
+      "question": "Which diagonal gives the Dragon bishop its long-term influence?",
+      "answer": "The g7-a1 diagonal. Central pawns and knights can block it, so Black often seeks exchanges that increase its scope.",
+      "continuation": [
+        ["Nf3", "Prepare the d4 break."],
+        ["d6", "Control e5 and support development."],
+        ["d4", "Open central lines."],
+        ["cxd4", "Exchange the c-pawn for White's d-pawn."],
+        ["Nxd4", "Centralize the knight."],
+        ["Nf6", "Attack e4."],
+        ["Nc3", "Defend e4."],
+        ["g6", "Prepare the Dragon bishop's fianchetto."],
+        ["Be2", "Develop quietly and prepare kingside castling."],
+        ["Bg7", "Place the bishop on the long diagonal."],
+        ["O-O", "Secure the king."],
+        ["O-O", "Complete king safety."],
+        ["Be3", "Develop the remaining bishop and reinforce d4."],
+        ["Nc6", "Develop with pressure on the central knight."]
+      ]
+    },
+    {
+      "id": "sicilian-alapin", "name": "Alapin — ...d5", "key_ply": 3,
+      "white_plan": "Support d4 with c3 and aim for a broad center. Develop quickly after the queen exchange of central pawns.",
+      "black_plan": "Strike with ...d5 before White consolidates. Retreat the queen when needed and develop rather than trying to keep it centralized at all costs.",
+      "caution": "The pawn on c3 temporarily takes the c3 square from White's knight. Central ambitions still need timely piece development.",
+      "question": "What is White's main idea behind c3?",
+      "answer": "To support d4 with a pawn and recapture on d4 with the c-pawn if Black exchanges there.",
+      "continuation": [
+        ["c3", "Prepare a pawn-supported d4."],
+        ["d5", "Challenge e4 immediately."],
+        ["exd5", "Resolve the central tension."],
+        ["Qxd5", "Recapture with the queen while c3 prevents an immediate Nc3."],
+        ["d4", "Build central presence."],
+        ["Nf6", "Develop and control central squares."],
+        ["Nf3", "Develop and support d4."],
+        ["e6", "Support the center and open the f8 bishop."],
+        ["Be2", "Prepare castling."],
+        ["Nc6", "Develop with pressure on d4."],
+        ["O-O", "Secure the king before further central exchanges."]
+      ]
+    },
+    {
+      "id": "sicilian-closed", "name": "Closed Sicilian", "key_ply": 5,
+      "white_plan": "Fianchetto the bishop, support e4 with d3, and prepare a kingside initiative without opening the center too early.",
+      "black_plan": "Develop harmoniously, keep queenside space with c5, and challenge White's center with a suitable ...d5 break.",
+      "caution": "A closed center gives time for maneuvering but does not make king safety irrelevant. Coordinate pieces before launching pawn advances.",
+      "question": "How does the Closed Sicilian differ from the Open Sicilian?",
+      "answer": "White postpones d4 and keeps more central pawn tension, often developing with g3 and Bg2 rather than exchanging the d-pawn immediately.",
+      "continuation": [
+        ["Nc3", "Support e4 and keep the d-pawn flexible."],
+        ["Nc6", "Develop and increase control of d4."],
+        ["g3", "Prepare a kingside fianchetto."],
+        ["g6", "Prepare Black's own long-diagonal bishop."],
+        ["Bg2", "Develop behind the central pawn chain."],
+        ["Bg7", "Place the bishop on the long diagonal."],
+        ["d3", "Support e4 and release the c1 bishop."],
+        ["d6", "Support the center and open the c8 bishop."],
+        ["Be3", "Develop and eye the queenside."],
+        ["Nf6", "Prepare castling and challenge e4."],
+        ["Qd2", "Connect the queen and bishop and keep castling options open."],
+        ["O-O", "Secure the king."]
+      ]
+    }
+  ]
+}
