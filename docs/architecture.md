@@ -14,7 +14,7 @@ octopamine and tyramine negative. Release labels such as `GLUT`, `OCT`, `SER`
 and `DA` do not match those strings and are assigned zero; changing this changes
 topology and can invalidate checkpoints. Zero entries are removed when the
 model constructs its frozen topology. Do not equate an entry with one synapse.
-Full conversion and independent validation of release labels remain open work.
+See [the measured effect](neuroscience.md#known-defect-some-neurons-have-been-muted-by-accident).
 
 `chess/board.py` owns the 780 floats: 12×64 piece planes, four castling rights,
 side-to-move, halfmove/fullmove scalars, en-passant presence and three file
@@ -28,5 +28,5 @@ CPU inference and emits bounded sampled states each recurrent step. The GUI
 receives these through a worker queue with generation/FEN checks. Final
 policy logits, value output and chosen move come from that pass. Settings
 used for display and replay should not be confused with training timesteps.
-Existing checkpoint files do not record timesteps. No anatomical coordinate
+Older checkpoint files do not record timesteps; new ones do. No anatomical coordinate
 contract is supplied by the current graph artifacts.
