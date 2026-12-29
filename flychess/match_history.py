@@ -2,9 +2,10 @@
 
 import json
 import pathlib
+from flychess.paths import ROOT
 
 
-HISTORY_PATH = pathlib.Path("data/match_history.json")
+HISTORY_PATH = ROOT / "data" / "match_history.json"
 
 
 def _read() -> list:

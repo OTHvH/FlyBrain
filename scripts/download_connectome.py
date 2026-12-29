@@ -23,21 +23,22 @@ FILES = [
 ]
 
 
-def download(filename: str) -> None:
-    dest = DATA_DIR / filename
+def download(filename: str, directory=None) -> None:
+    directory = pathlib.Path(directory) if directory is not None else DATA_DIR
+    dest = directory / filename
     if dest.exists():
         print(f"  already exists: {filename}")
         return
 
     url = f"{BASE}/{filename}"
     print(f"  downloading {filename} ...")
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    directory.mkdir(parents=True, exist_ok=True)
     temp = None
     try:
         with requests.get(url, stream=True, timeout=120) as r:
             r.raise_for_status()
             total = int(r.headers.get("content-length", 0))
-            with tempfile.NamedTemporaryFile(dir=DATA_DIR, delete=False) as fp:
+            with tempfile.NamedTemporaryFile(dir=directory, delete=False) as fp:
                 temp = pathlib.Path(fp.name)
                 with tqdm(total=total, unit="B", unit_scale=True, desc=filename[:40]) as bar:
                     for chunk in r.iter_content(chunk_size=1 << 16):

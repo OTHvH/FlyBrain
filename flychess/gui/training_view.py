@@ -13,10 +13,11 @@ from tkinter import filedialog, ttk
 import uuid
 
 from .theme import THEME, styled_button
+from flychess.paths import TRAINING_SETTINGS, read_settings, write_settings
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SETTINGS = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "FlyChess" / "training.json"
+SETTINGS = TRAINING_SETTINGS
 
 
 def training_command(settings, output):
@@ -34,7 +35,8 @@ def training_command(settings, output):
                "--steps", str(numbers["steps"]), "--batch-size", str(numbers["batch_size"]),
                "--min-elo", str(numbers["min_elo"]), "--min-black-elo", str(numbers["min_elo"]),
                "--timesteps", str(numbers["timesteps"]), "--threads", str(numbers["threads"]),
-               "--log-every", "10", "--save-every", str(min(25, numbers["steps"]))]
+               "--log-every", "10", "--save-every", str(min(250, numbers["steps"])),
+               "--keep-checkpoints", "1"]
     if settings.get("resume"):
         resume = Path(settings["resume"])
         if not resume.is_file():
@@ -50,7 +52,7 @@ def show_training(parent, graph_path, checkpoint_path, timesteps, on_complete):
     window.configure(bg=THEME["BG_SURFACE"])
     defaults = {"pgn": "", "steps": "1000", "batch_size": "8", "min_elo": "1800", "threads": "4"}
     try:
-        saved = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        saved = read_settings(SETTINGS)
         defaults.update({key: saved[key] for key in defaults if key in saved})
     except (OSError, ValueError, TypeError):
         pass
@@ -118,10 +120,7 @@ def show_training(parent, graph_path, checkpoint_path, timesteps, on_complete):
         try:
             command = training_command(settings, output)
             output.mkdir(parents=True, exist_ok=False)
-            SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-            temporary = SETTINGS.with_suffix(".tmp")
-            temporary.write_text(json.dumps(settings, indent=2), encoding="utf-8")
-            temporary.replace(SETTINGS)
+            write_settings(SETTINGS, settings)
         except (OSError, ValueError) as exc:
             status.set(str(exc))
             return

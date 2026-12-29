@@ -37,6 +37,7 @@ from torch.utils.data import DataLoader, IterableDataset
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 
 from flychess.connectome.graph import BRAIN_DIR, BrainGraph
+from flychess.paths import operation_lock
 from flychess.model.brain import ConnectomeRNN
 from flychess.chess.board import encode
 from flychess.chess.moves import MoveIndex
@@ -62,6 +63,32 @@ def open_pgn(path):
         raise ValueError("Training data must be a .pgn or .pgn.zst file")
 
 
+def eligible_games(path, min_elo=1500, min_black_elo=None):
+    """Yield (game, result for White) for finished, well-formed, rated games."""
+    with open_pgn(path) as f:
+        while True:
+            game = chess.pgn.read_game(f)
+            if game is None:
+                break
+            if game.errors:
+                continue
+
+            # Filter by ELO if present
+            try:
+                if int(game.headers.get("WhiteElo", 0)) < min_elo:
+                    continue
+                if (min_black_elo is not None
+                        and int(game.headers.get("BlackElo", 0)) < min_black_elo):
+                    continue
+            except ValueError:
+                continue
+
+            # Result → target index (0=win, 1=draw, 2=loss for White)
+            result = {"1-0": 0, "1/2-1/2": 1, "0-1": 2}.get(game.headers.get("Result", "*"))
+            if result is not None:
+                yield game, result
+
+
 class PGNDataset(IterableDataset):
     """Streams (board_feat, move_idx, result) tuples from a PGN file."""
 
@@ -74,7 +101,10 @@ class PGNDataset(IterableDataset):
         min_black_elo: int | None = None,
         shuffle_buffer: int = 0,
         seed: int = 0,
+        skip_positions: int = 0,
     ):
+        if skip_positions < 0:
+            raise ValueError("skip_positions must be nonnegative")
         if max_positions is not None and max_positions <= 0:
             raise ValueError("max_positions must be positive or None")
         self.pgn_path   = pgn_path
@@ -86,6 +116,8 @@ class PGNDataset(IterableDataset):
         self.min_black_elo = min_black_elo
         self.shuffle_buffer = shuffle_buffer
         self.seed = seed
+        # Only the first pass skips; later passes read the whole dataset again.
+        self.skip_positions = skip_positions
 
     def __iter__(self):
         if self.shuffle_buffer <= 1:
@@ -106,57 +138,49 @@ class PGNDataset(IterableDataset):
 
     def _positions(self):
         count = 0
-        with open_pgn(self.pgn_path) as f:
-            while True:
-                game = chess.pgn.read_game(f)
-                if game is None:
-                    break
-                if game.errors:
-                    continue
+        skip, self.skip_positions = self.skip_positions, 0
+        for game, result_idx in eligible_games(self.pgn_path, self.min_elo, self.min_black_elo):
+            board = game.board()
+            for move in game.mainline_moves():
+                uci = move.uci()
+                # Mirror so we always encode from current player's view
+                mirror_uci = chess.Move(
+                    chess.square_mirror(move.from_square),
+                    chess.square_mirror(move.to_square),
+                    move.promotion,
+                ).uci() if board.turn == chess.BLACK else uci
 
-                # Filter by ELO if present
-                try:
-                    elo = int(game.headers.get("WhiteElo", 0))
-                    if elo < self.min_elo:
-                        continue
-                    if (self.min_black_elo is not None
-                            and int(game.headers.get("BlackElo", 0)) < self.min_black_elo):
-                        continue
-                except ValueError:
-                    continue
+                if mirror_uci in self.mi._uci_to_idx and skip:
+                    skip -= 1  # already used by the run being continued
+                elif mirror_uci in self.mi._uci_to_idx:
+                    feat = encode(board)
+                    move_label = self.mi._uci_to_idx[mirror_uci]
+                    # Flip value for Black
+                    val_label = (2 - result_idx) if board.turn == chess.BLACK else result_idx
+                    yield feat, move_label, val_label
+                    count += 1
+                    if self.max_positions is not None and count >= self.max_positions:
+                        return
 
-                # Result → target index (0=win, 1=draw, 2=loss for White)
-                res = game.headers.get("Result", "*")
-                if res == "1-0":
-                    result_idx = 0
-                elif res == "0-1":
-                    result_idx = 2
-                elif res == "1/2-1/2":
-                    result_idx = 1
-                else:
-                    continue
+                board.push(move)
 
-                board = game.board()
-                for move in game.mainline_moves():
-                    uci = move.uci()
-                    # Mirror so we always encode from current player's view
-                    mirror_uci = chess.Move(
-                        chess.square_mirror(move.from_square),
-                        chess.square_mirror(move.to_square),
-                        move.promotion,
-                    ).uci() if board.turn == chess.BLACK else uci
 
-                    if mirror_uci in self.mi._uci_to_idx:
-                        feat = encode(board)
-                        move_label = self.mi._uci_to_idx[mirror_uci]
-                        # Flip value for Black
-                        val_label = (2 - result_idx) if board.turn == chess.BLACK else result_idx
-                        yield feat, move_label, val_label
-                        count += 1
-                        if self.max_positions is not None and count >= self.max_positions:
-                            return
+def continuation_offset(checkpoint, *, pgn_size, min_elo, min_black_elo, shuffle_buffer):
+    """Positions the continued run already read, or 0 if it used other data.
 
-                    board.push(move)
+    Without this, every continuation replays the same opening stretch of the
+    dataset. Buffered but unused positions are skipped too, so none repeat.
+    """
+    saved = checkpoint.get("training", {})
+    current = {"pgn_size": pgn_size, "min_elo": min_elo, "min_black_elo": min_black_elo}
+    if any(key not in saved or saved[key] != value for key, value in current.items()):
+        return 0
+    if saved.get("max_positions") is not None:
+        return 0
+    if "dataset_position" in saved:
+        return saved["dataset_position"]
+    # Older checkpoints always started at the beginning of the file.
+    return saved.get("positions_seen", 0) + saved.get("shuffle_buffer", shuffle_buffer)
 
 
 # ── training ─────────────────────────────────────────────────────────────
@@ -166,6 +190,10 @@ def train(args):
         raise ValueError("steps, batch size, timesteps, log interval and save interval must be positive")
     if args.max_positions is not None and args.max_positions <= 0:
         raise ValueError("max_positions must be positive or None")
+    keep = getattr(args, "keep_checkpoints", 1)
+    if keep < 0:
+        raise ValueError("keep-checkpoints must be nonnegative (0 keeps all)")
+    created_checkpoints = []
     pgn_path = pathlib.Path(args.pgn).resolve()
     # Fail early on missing files and unsupported formats.
     with open_pgn(pgn_path):
@@ -232,11 +260,22 @@ def train(args):
             for group in opt.param_groups:
                 group["lr"] = args.lr
         print(f"Continuing checkpoint {resume_path} from step {start_step}")
-        del checkpoint, state, expected
+        del state, expected
+
+    skip = 0
+    if checkpoint is not None and args.max_positions is None:
+        skip = continuation_offset(
+            checkpoint, pgn_size=pgn_path.stat().st_size, min_elo=args.min_elo,
+            min_black_elo=getattr(args, "min_black_elo", None),
+            shuffle_buffer=getattr(args, "shuffle_buffer", 0))
+        if skip:
+            print(f"Skipping {skip:,} positions the previous run already used")
+    checkpoint = None
 
     dataset = PGNDataset(pgn_path, mi, min_elo=args.min_elo, max_positions=args.max_positions,
                          min_black_elo=getattr(args, "min_black_elo", None),
-                         shuffle_buffer=getattr(args, "shuffle_buffer", 0), seed=seed)
+                         shuffle_buffer=getattr(args, "shuffle_buffer", 0), seed=seed,
+                         skip_positions=skip)
     loader  = DataLoader(dataset, batch_size=args.batch_size, num_workers=0)
 
     ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -261,13 +300,16 @@ def train(args):
 
     model.train()
     def batches():
+        first_pass = True
         while True:
             found = False
             for batch in loader:
                 found = True
                 yield batch
-            if not found:
+            # A skipped first pass may be empty when the dataset was used up.
+            if not found and not (first_pass and skip):
                 raise ValueError("PGN contains no eligible training positions")
+            first_pass = False
 
     for feats, move_labels, val_labels in batches():
         feats       = feats.to(device)
@@ -316,7 +358,8 @@ def train(args):
                     "optimizer":   opt.state_dict(),
                     "policy_loss": float(np.mean(list(policy_losses)[-100:])),
                     "value_loss": float(np.mean(value_losses)),
-                    "training": {**training, "positions_seen": positions_seen},
+                    "training": {**training, "positions_seen": positions_seen,
+                                 "dataset_position": skip + positions_seen + dataset.shuffle_buffer},
                 }, temporary)
                 if ckpt.exists():
                     raise FileExistsError(f"Refusing to overwrite {ckpt}")
@@ -325,6 +368,12 @@ def train(args):
                 if temporary is not None:
                     temporary.unlink(missing_ok=True)
             print(f"  checkpoint saved: {ckpt}")
+            created_checkpoints.append(ckpt)
+            # Only prune files this invocation successfully created; never
+            # unrelated runs or the input continuation checkpoint.
+            if keep:
+                while len(created_checkpoints) > keep:
+                    created_checkpoints.pop(0).unlink()
 
         if step >= end_step:
             break
@@ -339,7 +388,7 @@ def make_parser():
     p.add_argument("--graph", type=pathlib.Path, default=BRAIN_DIR)
     p.add_argument("--checkpoint-dir", type=pathlib.Path, default=pathlib.Path("checkpoints"))
     p.add_argument("--resume", type=pathlib.Path,
-                   help="Continue weights/optimizer; selected dataset starts from its beginning")
+                   help="Continue weights/optimizer; selected dataset resumes after the positions already used")
     p.add_argument("--steps",      type=int, default=200_000)
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--lr",         type=float, default=3e-4)
@@ -355,8 +404,11 @@ def make_parser():
                    help="Maximum eligible positions per pass (default: unlimited)")
     p.add_argument("--log-every",  type=int, default=500)
     p.add_argument("--save-every", type=int, default=5000)
+    p.add_argument("--keep-checkpoints", type=int, default=1,
+                   help="Keep this many checkpoints created by this run; 0 keeps all")
     return p
 
 
 if __name__ == "__main__":
-    train(make_parser().parse_args())
+    with operation_lock():
+        train(make_parser().parse_args())

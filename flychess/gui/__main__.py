@@ -17,6 +17,7 @@ from tkinter import ttk, filedialog, messagebox
 import chess
 import chess.pgn
 from flychess import elo, match_history
+from flychess.paths import MODEL_SETTINGS, read_settings, write_settings
 
 from .game import (VALUES, captured_pieces, computer_move, material_balance,
                    material_text, opening_name, outcome_text, result_how, san_history, square_at)
@@ -35,7 +36,7 @@ ACCENT = THEME["ACCENT"]
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 GRAPH_DIR = PROJECT_ROOT / "data" / "brain"
 CHECKPOINT = PROJECT_ROOT / "checkpoints" / "fly-chess.pt"
-PREFERENCES = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "FlyChess" / "model-paths.json"
+PREFERENCES = MODEL_SETTINGS
 PIECES = {"P": "\u2659", "N": "\u2658", "B": "\u2657", "R": "\u2656", "Q": "\u2655", "K": "\u2654",
           "p": "\u265f", "n": "\u265e", "b": "\u265d", "r": "\u265c", "q": "\u265b", "k": "\u265a"}
 
@@ -85,7 +86,7 @@ def missing_fly_artifacts():
 
 def saved_model_paths():
     try:
-        data = json.loads(PREFERENCES.read_text(encoding="utf-8"))
+        data = read_settings(PREFERENCES)
         graph, checkpoint = Path(data["graph"]), Path(data["checkpoint"])
         if (graph / "full.npz").is_file() and (graph / "meta.npz").is_file() and checkpoint.is_file():
             return graph, checkpoint
@@ -386,12 +387,8 @@ class ChessApp:
         from .training_view import show_training
 
         def selected(graph, checkpoint, timesteps):
-            PREFERENCES.parent.mkdir(parents=True, exist_ok=True)
-            temporary = PREFERENCES.with_suffix(".tmp")
-            temporary.write_text(json.dumps({"graph": str(graph.resolve()),
-                                             "checkpoint": str(checkpoint.resolve()),
-                                             "timesteps": timesteps}), encoding="utf-8")
-            temporary.replace(PREFERENCES)
+            write_settings(PREFERENCES, {"graph": str(graph), "checkpoint": str(checkpoint),
+                                         "timesteps": timesteps})
             self.graph_path, self.checkpoint_path = graph, checkpoint
             self.timesteps.set(str(timesteps))
             self.detail.set(f"Trained checkpoint selected: {checkpoint.name}. Start a new Fly game to load it.")
@@ -454,10 +451,9 @@ class ChessApp:
             if ok:
                 self.graph_path, self.checkpoint_path = map(Path, value)
                 try:
-                    PREFERENCES.parent.mkdir(parents=True, exist_ok=True)
-                    PREFERENCES.write_text(json.dumps({"graph": str(self.graph_path.resolve()),
-                                                       "checkpoint": str(self.checkpoint_path.resolve()),
-                                                       "timesteps": int(self.timesteps.get())}), encoding="utf-8")
+                    write_settings(PREFERENCES, {"graph": str(self.graph_path),
+                                                 "checkpoint": str(self.checkpoint_path),
+                                                 "timesteps": int(self.timesteps.get())})
                 except OSError as exc:
                     status.set("Validation passed, but preferences could not be saved: " + str(exc))
                     play_button.configure(state="normal")
@@ -481,12 +477,9 @@ class ChessApp:
         job = {"process": None, "canceled": False}
         output_lines = queue.Queue()
         def prepare_graph():
-            parent = filedialog.askdirectory(parent=window, title="Choose a parent directory for a new prepared graph")
-            if not parent:
-                return
-            target = Path(parent) / "prepared-v783"
-            if target.exists():
-                status.set(f"Refusing to overwrite {target}; choose another parent directory.")
+            target = PROJECT_ROOT / "data" / "brain"
+            if any((target / name).exists() for name in ("full.npz", "meta.npz")):
+                status.set(f"Graph folder already exists: {target}. Use the documented setup/cleanup commands.")
                 return
             build_button.configure(state="disabled")
             cancel_button.configure(state="normal")
@@ -494,9 +487,8 @@ class ChessApp:
             status.set("Downloading cached inputs and preparing a new graph; this may take a long time.")
             def work():
                 try:
-                    process = subprocess.Popen([sys.executable, "-u", "-m", "scripts.prepare_connectome",
-                                                "--cache", str(PROJECT_ROOT / "data" / "flywire-v783"),
-                                                "--output", str(target)], cwd=str(PROJECT_ROOT),
+                    process = subprocess.Popen([sys.executable, "-u", "-m", "flychess.manage",
+                                                "prepare"], cwd=str(PROJECT_ROOT),
                                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                                text=True, encoding="utf-8", errors="replace")
                     job["process"] = process
@@ -521,7 +513,9 @@ class ChessApp:
                         job["process"] = None
                         build_button.configure(state="normal")
                         cancel_button.configure(state="disabled")
-                        status.set("Preparation complete. Locate the new prepared-v783/brain folder and validate it with a compatible checkpoint." if kind == "exit" and value == 0 else f"Preparation failed or canceled: {value}. Retry in a new output directory.")
+                        if kind == "exit" and value == 0:
+                            graph.set(str(target))
+                        status.set("Preparation complete in data/brain. Train a matching checkpoint next." if kind == "exit" and value == 0 else f"Preparation failed or canceled: {value}. See the setup guide to retry.")
                         return
             except queue.Empty:
                 window.after(100, poll_build)

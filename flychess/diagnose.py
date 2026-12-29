@@ -4,6 +4,7 @@ import json
 import platform
 import re
 from pathlib import Path
+from flychess.paths import read_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,6 +23,13 @@ def checkpoint_at(directory):
 
 
 def diagnose(graph_dir=None, checkpoint=None, *, deep=False, timesteps=8):
+    try:
+        selected = read_settings(ROOT / ".local" / "model-paths.json", ROOT)
+    except (OSError, ValueError, TypeError):
+        selected = {}
+    if graph_dir is None and checkpoint is None and selected.get("checkpoint"):
+        graph_dir, checkpoint = selected.get("graph"), selected["checkpoint"]
+        timesteps = selected.get("timesteps", timesteps)
     graph_dir = Path(graph_dir or ROOT / "data" / "brain").resolve()
     checkpoint = Path(checkpoint).resolve() if checkpoint else checkpoint_at(ROOT / "checkpoints")
     pgns = [str(path) for pattern in ("*.pgn", "*.pgn.zst")

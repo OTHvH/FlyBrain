@@ -1,6 +1,12 @@
 __pycache__/
 *.py[cod]
 .venv/
+.local/
+data/prepared-v783/
+data/.setup-*/
+data/brain/provenance.json
+data/training.pgn.json
+data/flywire-v783-downloads.json
 checkpoints/
 data/*.csv
 data/*.feather
