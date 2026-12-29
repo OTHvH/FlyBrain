@@ -12,7 +12,7 @@ from flychess import diagnose
 class TrainingSelectionTests(unittest.TestCase):
     def test_setup_diagnostics_find_compressed_datasets(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             (root / "data").mkdir()
             archive = root / "data" / "games.pgn.zst"
             archive.touch()
@@ -22,7 +22,7 @@ class TrainingSelectionTests(unittest.TestCase):
 
     def test_command_selects_compressed_dataset_and_existing_checkpoint(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             for name in ("games.pgn.zst", "full.npz", "meta.npz", "model.pt"):
                 (root / name).touch()
             settings = {"pgn": str(root / "games.pgn.zst"), "graph": str(root),
@@ -43,7 +43,7 @@ class TrainingSelectionTests(unittest.TestCase):
 
     def test_finished_training_selects_checkpoint_for_next_game_and_persists_timesteps(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             app = gui.ChessApp.__new__(gui.ChessApp)
             app.root, app.timesteps, app.detail = Mock(), Mock(), Mock()
             app.timesteps.get.return_value = "8"
