@@ -57,7 +57,7 @@ playing White, so it doesn't have to learn everything twice.
 A matrix of 780 × 16,938 numbers, the **encoder**, decides how strongly each
 feature of the board pushes each sensory neuron:
 
-$$x_{\text{sensory}} = E \, b + e$$
+$$x_{\text{sensory}} = E   b + e$$
 
 Every other neuron gets no input from the board. The push stays on during all 8
 steps, as if the fly kept looking at the position.
@@ -69,7 +69,7 @@ steps, as if the fly kept looking at the position.
 Every neuron *i* holds one number, *h<sub>i</sub>*, its activity. All start at
 zero. Then this happens 8 times:
 
-$$h \leftarrow (1-\alpha)\,h + \alpha \tanh(W h + x + \beta)$$
+$$h \leftarrow (1-\alpha) h + \alpha \tanh(W h + x + \beta)$$
 
 | Symbol | Meaning |
 |---|---|
@@ -135,7 +135,7 @@ The teacher is people. The network sees positions from
 [Lichess](https://database.lichess.org/) games and learns to predict the move a
 human played (policy) and who won (value):
 
-$$L = L_{\text{policy}} + 0.5\,L_{\text{value}}$$
+$$L = L_{\text{policy}} + 0.5 L_{\text{value}}$$
 
 There are two ways to do it.
 

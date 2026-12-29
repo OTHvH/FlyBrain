@@ -64,7 +64,7 @@ flowchart LR
 
 At every step, each neuron adds up what it hears and updates itself:
 
-$$h \leftarrow (1-\alpha)\,h + \alpha \tanh(W h + x + \beta)$$
+$$h \leftarrow (1-\alpha) h + \alpha \tanh(W h + x + \beta)$$
 
 *W* is the fly. There is no search and no opening book in this path: it sees the
 position once and answers. [How it works](docs/how-it-works.md) goes through
