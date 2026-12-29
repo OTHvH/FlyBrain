@@ -18,6 +18,9 @@ from flychess.paths import TRAINING_SETTINGS, read_settings, write_settings
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS = TRAINING_SETTINGS
+READOUT = "Read the brain (recommended)"
+WHOLE_BRAIN = "Train the whole brain (experimental)"
+METHOD_FIELDS = {READOUT: ("positions",), WHOLE_BRAIN: ("resume", "steps", "batch_size")}
 
 
 def training_command(settings, output):
@@ -27,6 +30,14 @@ def training_command(settings, output):
         raise ValueError("Choose an existing .pgn or .pgn.zst dataset")
     if any(not (graph / name).is_file() for name in ("full.npz", "meta.npz")):
         raise ValueError("Choose a graph folder containing full.npz and meta.npz")
+    if settings.get("method") == READOUT:
+        numbers = {name: int(settings[name]) for name in ("positions", "min_elo", "timesteps", "threads")}
+        if any(numbers[name] < 1 for name in ("positions", "timesteps", "threads")) or numbers["min_elo"] < 0:
+            raise ValueError("Positions, timesteps and threads must be positive; minimum rating must be nonnegative")
+        return [sys.executable, "-u", "-m", "flychess.train.readout", "--pgn", str(pgn.resolve()),
+                "--graph", str(graph.resolve()), "--checkpoint-dir", str(output),
+                "--positions", str(numbers["positions"]), "--min-elo", str(numbers["min_elo"]),
+                "--timesteps", str(numbers["timesteps"]), "--threads", str(numbers["threads"])]
     numbers = {name: int(settings[name]) for name in ("steps", "batch_size", "min_elo", "timesteps", "threads")}
     if any(numbers[name] < 1 for name in ("steps", "batch_size", "timesteps", "threads")) or numbers["min_elo"] < 0:
         raise ValueError("Steps, batch, timesteps and threads must be positive; minimum rating must be nonnegative")
@@ -48,9 +59,9 @@ def training_command(settings, output):
 def show_training(parent, graph_path, checkpoint_path, timesteps, on_complete):
     window = tk.Toplevel(parent)
     window.title("Train Fly — choose training data")
-    window.geometry("760x580")
+    window.geometry("760x640")
     window.configure(bg=THEME["BG_SURFACE"])
-    defaults = {"pgn": "", "steps": "1000", "batch_size": "8", "min_elo": "1800", "threads": "4"}
+    defaults = {"method": READOUT, "pgn": "", "positions": "40000", "steps": "1000", "batch_size": "8", "min_elo": "1800", "threads": "4"}
     try:
         saved = read_settings(SETTINGS)
         defaults.update({key: saved[key] for key in defaults if key in saved})
@@ -60,19 +71,29 @@ def show_training(parent, graph_path, checkpoint_path, timesteps, on_complete):
         candidates = sorted((ROOT / "data").glob("*.pgn")) + sorted((ROOT / "data").glob("*.pgn.zst"))
         defaults["pgn"] = str(candidates[0]) if candidates else ""
     defaults.update(graph=str(graph_path), resume=str(checkpoint_path or ""), timesteps=str(timesteps))
+    if defaults["method"] not in METHOD_FIELDS:
+        defaults["method"] = READOUT
     variables = {name: tk.StringVar(value=value) for name, value in defaults.items()}
     form = tk.Frame(window, bg=THEME["BG_SURFACE"])
     form.pack(fill="x", padx=12, pady=8)
     form.columnconfigure(1, weight=1)
+    tk.Label(form, text="Training method", bg=THEME["BG_SURFACE"], fg=THEME["TEXT_PRIMARY"],
+             font=THEME["FONT_UI"]).grid(row=0, column=0, sticky="w", pady=2)
+    method = ttk.Combobox(form, textvariable=variables["method"], values=tuple(METHOD_FIELDS), state="readonly")
+    method.grid(row=0, column=1, sticky="ew", padx=6)
+    fields = {}
     for row, (name, label) in enumerate((
             ("pgn", "Training dataset"), ("graph", "Graph folder"), ("resume", "Continue checkpoint (optional)"),
-            ("steps", "Additional training steps"), ("batch_size", "Batch size"),
+            ("positions", "Training positions"), ("steps", "Additional training steps"), ("batch_size", "Batch size"),
             ("min_elo", "Minimum rating (both players)"), ("timesteps", "Recurrent timesteps"),
-            ("threads", "CPU threads"))):
+            ("threads", "CPU threads")), 1):
         tk.Label(form, text=label, bg=THEME["BG_SURFACE"], fg=THEME["TEXT_PRIMARY"],
                  font=THEME["FONT_UI"]).grid(row=row, column=0, sticky="w", pady=2)
-        tk.Entry(form, textvariable=variables[name], bg=THEME["BG_BASE"], fg=THEME["TEXT_PRIMARY"],
-                 insertbackground=THEME["TEXT_PRIMARY"]).grid(row=row, column=1, sticky="ew", padx=6)
+        entry = tk.Entry(form, textvariable=variables[name], bg=THEME["BG_BASE"], fg=THEME["TEXT_PRIMARY"],
+                         insertbackground=THEME["TEXT_PRIMARY"], disabledbackground=THEME["BG_SURFACE"],
+                         disabledforeground=THEME["TEXT_MUTED"])
+        fields[name] = [entry]
+        entry.grid(row=row, column=1, sticky="ew", padx=6)
         if name in ("pgn", "graph", "resume"):
             def browse(field=name):
                 if field == "graph":
@@ -82,9 +103,27 @@ def show_training(parent, graph_path, checkpoint_path, timesteps, on_complete):
                     path = filedialog.askopenfilename(parent=window, filetypes=types)
                 if path:
                     variables[field].set(path)
-            styled_button(form, "Browse", browse, "muted").grid(row=row, column=2)
-    tk.Label(window, text="Compressed PGNs stream directly. New runs save separately; continuation restarts "
-             "the selected dataset.\nTraining loss is not a chess rating. Completed runs are selected for your next Fly game.",
+            button = styled_button(form, "Browse", browse, "muted")
+            button.grid(row=row, column=2)
+            fields[name].append(button)
+    explanation = tk.StringVar()
+
+    def method_changed(_event=None):
+        """Only the chosen method's own settings can be edited."""
+        chosen = variables["method"].get()
+        for option, names in METHOD_FIELDS.items():
+            for name in names:
+                for widget in fields[name]:
+                    widget.configure(state="normal" if option == chosen else "disabled")
+        explanation.set(
+            ("Keeps the fly's wiring fixed and learns to read its output neurons. Starts a new Fly."
+             if chosen == READOUT else
+             "Changes the whole network. Short runs can make a good Fly worse.")
+            + "\nTraining loss is not a chess rating. Completed runs are selected for your next Fly game.")
+
+    method.bind("<<ComboboxSelected>>", method_changed)
+    method_changed()
+    tk.Label(window, textvariable=explanation,
              bg=THEME["BG_SURFACE"], fg=THEME["TEXT_MUTED"], justify="left",
              wraplength=720).pack(fill="x", padx=12)
     status = tk.StringVar(value="Choose a dataset, then start training.")
@@ -116,7 +155,8 @@ def show_training(parent, graph_path, checkpoint_path, timesteps, on_complete):
             return
         settings = {name: variable.get().strip() for name, variable in variables.items()}
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        output = ROOT / "checkpoints" / f"training-{stamp}-{uuid.uuid4().hex[:8]}"
+        kind = "readout" if settings["method"] == READOUT else "training"
+        output = ROOT / "checkpoints" / f"{kind}-{stamp}-{uuid.uuid4().hex[:8]}"
         try:
             command = training_command(settings, output)
             output.mkdir(parents=True, exist_ok=False)
@@ -128,14 +168,15 @@ def show_training(parent, graph_path, checkpoint_path, timesteps, on_complete):
         canceled.clear()
         start_button.configure(state="disabled")
         stop_button.configure(state="normal")
-        status.set(f"Training — log and checkpoints: {output}")
+        status.set(f"Training — log and checkpoints: {output.relative_to(ROOT)}")
 
         def work():
             try:
                 with (output / "training.log").open("w", encoding="utf-8") as logfile:
                     process = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE,
                                                stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                               errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                                               errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8",
+                                                                    "PYTHONWARNINGS": "ignore:Sparse"})
                     job["process"] = process
                     if canceled.is_set():
                         process.terminate()
@@ -175,7 +216,7 @@ def show_training(parent, graph_path, checkpoint_path, timesteps, on_complete):
                             else:
                                 status.set("Training exited without a checkpoint; see the log.")
                         else:
-                            status.set(f"Training stopped or failed ({value}). Log: {output / 'training.log'}")
+                            status.set(f"Training {'stopped' if canceled.is_set() else 'failed'} ({value}). Log: {output / 'training.log'}")
                         return
             except queue.Empty:
                 window.after(100, poll)

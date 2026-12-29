@@ -56,19 +56,36 @@ def write_settings(path, data, root=ROOT):
                       for key, value in data.items()})
 
 
+def _set_lock(stream, locked):
+    """Take or release a lock that the operating system drops if the process dies."""
+    if os.name == "nt":
+        import msvcrt
+        stream.seek(1 << 20)  # Beyond the text, so the owner's ID stays readable.
+        msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK if locked else msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB if locked else fcntl.LOCK_UN)
+
+
 @contextmanager
 def operation_lock(root=ROOT):
-    """Prevent setup/cleanup from racing a managed or GUI training process."""
+    """Prevent setup/cleanup from racing a managed or GUI training process.
+
+    A leftover file from a stopped or crashed process does not block anything:
+    only a running process can hold the lock. The file itself is kept.
+    """
     lock = Path(root) / ".local" / "operation.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        raise RuntimeError(f"Another setup/training/cleanup operation owns {lock}. "
-                           "If a process crashed, confirm it has stopped before removing this lock.") from None
-    try:
-        with os.fdopen(fd, "w") as stream:
-            stream.write(str(os.getpid()))
-        yield
-    finally:
-        lock.unlink(missing_ok=True)
+    with open(lock, "a+b") as stream:
+        try:
+            _set_lock(stream, True)
+        except OSError:
+            raise RuntimeError(f"Another setup/training/cleanup operation owns {lock}. "
+                               "Wait for it to finish, or stop it first.") from None
+        try:
+            stream.truncate(0)
+            stream.write(str(os.getpid()).encode())
+            stream.flush()
+            yield
+        finally:
+            _set_lock(stream, False)

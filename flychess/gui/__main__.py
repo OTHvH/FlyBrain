@@ -419,9 +419,8 @@ class ChessApp:
                     var.set(path)
             styled_button(window, "Locate existing files", locate, "muted").grid(row=row, column=2, padx=8)
         window.columnconfigure(1, weight=1)
-        tk.Label(window, text="Graph directory must contain full.npz and meta.npz. The builder expects "
-                 "connections_export.csv, neurons_export.csv and neurotransmitter_predictions.feather. "
-                 "The public FlyWire release uses a different schema; conversion is not verified.",
+        tk.Label(window, text="Graph directory must contain full.npz and meta.npz. No graph yet? "
+                 "Download and build new graph gets the public FlyWire v783 files and converts them for you.",
                  wraplength=680, justify="left", bg=PANEL, fg=TEXT).grid(row=3, column=0, columnspan=3, padx=10, pady=10)
         tk.Label(window, textvariable=status, wraplength=680, justify="left", bg=PANEL, fg=TEXT).grid(row=4, column=0, columnspan=3, padx=10)
         results = queue.Queue()

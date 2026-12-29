@@ -8,12 +8,19 @@ also limit play.
 ## Select data in the GUI
 
 Open **Set up Fly → Train with another dataset**. Browse for a `.pgn` or
-`.pgn.zst`, choose the graph and optional continuation checkpoint, and set the
-additional steps, batch size and minimum rating. The rating filter in this
-dialog applies to **both players**. The last dataset selection is remembered.
+`.pgn.zst`, choose the graph, and pick a **training method**:
+
+- **Read the brain (recommended)** starts a new Fly with
+  [readout training](#readout-training-recommended). Set how many training
+  positions to use.
+- **Train the whole brain (experimental)** changes the whole network, and can
+  continue from a checkpoint. Set the additional steps and batch size. Short runs
+  can make a good Fly worse.
+
+The rating filter applies to **both players**. The last selection is remembered.
 
 Training runs in a separate process with a live log. Each run gets a new
-`checkpoints/training-…/` folder, containing checkpoints and `training.log`.
+`checkpoints/readout-…/` or `training-…/` folder, containing checkpoints and `training.log`.
 Only the newest checkpoint created by each run is kept by default.
 **Stop**, or closing the training window, stops the process; the last completed
 checkpoint remains usable. A successfully completed run selects its checkpoint

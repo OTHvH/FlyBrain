@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -11,7 +12,7 @@ import zipfile
 import pandas as pd
 
 from flychess import manage
-from flychess.paths import operation_lock, read_settings, write_settings
+from flychess.paths import ROOT, operation_lock, read_settings, write_settings
 from scripts.consolidate_installation import consolidate, retire
 
 
@@ -39,6 +40,25 @@ class PortableSettingsTests(unittest.TestCase):
                     raise ValueError("test")
             with operation_lock(root):
                 self.assertTrue((root / ".local/operation.lock").exists())
+
+    def test_killed_process_does_not_leave_operations_blocked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = ("import sys, time\nfrom flychess.paths import operation_lock\n"
+                      "with operation_lock(sys.argv[1]):\n    print('locked', flush=True)\n    time.sleep(60)\n")
+            process = subprocess.Popen([sys.executable, "-c", script, str(root)], cwd=ROOT,
+                                       stdout=subprocess.PIPE, text=True)
+            try:
+                self.assertEqual(process.stdout.readline().strip(), "locked")
+                with self.assertRaises(RuntimeError):
+                    with operation_lock(root):
+                        pass
+            finally:
+                process.kill()
+                process.wait()
+                process.stdout.close()
+            with operation_lock(root):
+                pass
 
 
 class CleanupTests(unittest.TestCase):

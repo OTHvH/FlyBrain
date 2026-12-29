@@ -72,8 +72,9 @@ After verification, `--retire <backup-directory> --apply` rechecks preserved
 files and settings before removing the old checkout. Keep the backup: unique
 source changes and history cannot be recreated through training.
 
-If interrupted training leaves `.local/operation.lock`, confirm that training,
-setup and cleanup processes have stopped before deleting that stale lock.
+Only one training, setup or cleanup operation can run at a time. The file
+`.local/operation.lock` stays on disk, but it blocks nothing once that operation
+has stopped, even if it was killed.
 
 ## Older installations
 

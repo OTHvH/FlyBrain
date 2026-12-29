@@ -5,8 +5,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 from flychess.gui import __main__ as gui
-from flychess.gui.training_view import training_command
+from flychess.gui.training_view import READOUT, training_command
 from flychess import diagnose
+from flychess.train.readout import make_parser as readout_parser
 
 
 class TrainingSelectionTests(unittest.TestCase):
@@ -38,6 +39,23 @@ class TrainingSelectionTests(unittest.TestCase):
                 training_command(settings, root / "unused")
             settings["pgn"] = str(root / "games.pgn.zst")
             settings["steps"] = "0"
+            with self.assertRaisesRegex(ValueError, "positive"):
+                training_command(settings, root / "unused")
+
+    def test_readout_method_uses_positions_and_starts_a_new_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            for name in ("games.pgn", "full.npz", "meta.npz"):
+                (root / name).touch()
+            settings = {"method": READOUT, "pgn": str(root / "games.pgn"), "graph": str(root),
+                        "resume": str(root / "missing.pt"), "steps": "", "batch_size": "",
+                        "positions": "500", "min_elo": "1800", "timesteps": "8", "threads": "4"}
+            command = training_command(settings, root / "new-run")
+            self.assertEqual(command[command.index("-m") + 1], "flychess.train.readout")
+            self.assertNotIn("--resume", command)
+            args = readout_parser().parse_args(command[command.index("-m") + 2:])
+            self.assertEqual((args.positions, args.min_elo, args.timesteps, args.threads), (500, 1800, 8, 4))
+            settings["positions"] = "0"
             with self.assertRaisesRegex(ValueError, "positive"):
                 training_command(settings, root / "unused")
 
